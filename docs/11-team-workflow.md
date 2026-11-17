@@ -1,4 +1,4 @@
-# 11 — Team Workflow
+# 11: Team Workflow
 
 **This is an editable proposal**, not a fixed assignment. No real identities or GitHub
 permissions are assigned here; the team fills those in once membership is confirmed.
@@ -14,10 +14,10 @@ permissions are assigned here; the team fills those in once membership is confir
 
 | Role | Primary ownership | Also contributes to |
 |---|---|---|
-| **Contributor A** — Cube model | `src/cube/` (state, moves, validation, notation), docs/02 and docs/04 | Facelet conversion; property tests used by everyone |
-| **Contributor B** — Phase 1 | Phase 1 coordinates, move and pruning tables, `phase1.py`; Phase 1 sections of docs/05 | Table infrastructure shared with Phase 2; experiment X3 |
-| **Contributor C** — Phase 2 | Phase 2 coordinates and tables, `phase2.py`; Phase 2 sections of docs/05 | Parity analysis; experiment X6 |
-| **Contributor D** — Search, integration, benchmarking | `src/search/`, `solver.py`, benchmark datasets and protocol (docs/06, docs/09) | M2 educational algorithms; experiments X1, X2, X4, X5, X7 |
+| **Contributor A**: Cube model | `src/cube/` (state, moves, validation, notation), docs/02 and docs/04 | Facelet conversion; property tests used by everyone |
+| **Contributor B**: Phase 1 | Phase 1 coordinates, move and pruning tables, `phase1.py`; Phase 1 sections of docs/05 | Table infrastructure shared with Phase 2; experiment X3 |
+| **Contributor C**: Phase 2 | Phase 2 coordinates and tables, `phase2.py`; Phase 2 sections of docs/05 | Parity analysis; experiment X6 |
+| **Contributor D**: Search, integration, benchmarking | `src/search/`, `solver.py`, benchmark datasets and protocol (docs/06, docs/09) | M2 educational algorithms; experiments X1, X2, X4, X5, X7 |
 
 During M1 and M2, B, C, and D also implement parts of the cube model and generic search (for
 example, D leads IDA\* while B and C build the pattern-database builder and its tests), so that

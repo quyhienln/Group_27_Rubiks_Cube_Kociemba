@@ -1,4 +1,4 @@
-# 03 — Mathematical Foundations
+# 03: Mathematical Foundations
 
 This document explains the mathematical structure the solver relies on. The concrete
 conventions (indices, orientation rules, composition formulas) are fixed in

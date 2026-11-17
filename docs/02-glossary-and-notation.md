@@ -1,4 +1,4 @@
-# 02 — Glossary and Notation
+# 02: Glossary and Notation
 
 **Binding document.** Changes require an ADR and owner review ([CONTRIBUTING.md](../CONTRIBUTING.md#mathematical-correctness)).
 

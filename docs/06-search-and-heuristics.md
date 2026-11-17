@@ -1,4 +1,4 @@
-# 06 — Search and Heuristics
+# 06: Search and Heuristics
 
 The project builds search capability step by step. Each algorithm is implemented in
 `src/search` as a generic routine over an abstract problem (states, successor function, goal
@@ -19,10 +19,10 @@ test, optional heuristic), then applied to the cube.
 
 | Step | Algorithm | Complete? | Optimal? | Time | Space | Role in project |
 |---|---|---|---|---|---|---|
-| 1 | **BFS** | Yes (finite b) | Yes, unit costs | O(b^d) | O(b^d) — every frontier node stored | Educational; ground truth for shallow states; builds pruning tables over coordinate spaces |
+| 1 | **BFS** | Yes (finite b) | Yes, unit costs | O(b^d) | O(b^d), every frontier node stored | Educational; ground truth for shallow states; builds pruning tables over coordinate spaces |
 | 2 | **DFS** (depth-limited) | No (unless limit ≥ d) | No | O(b^l) | O(l) | Educational |
 | 3 | **IDDFS** (iterative deepening) | Yes | Yes, unit costs | O(b^d) | O(d) | Educational; shows that re-expansion cost is modest when b is large |
-| 4 | **A\*** | Yes | Yes, with admissible h (consistent h for graph search without reopening) | Depends on h; still exponential | O(nodes generated) — open/closed sets | Educational; demonstrates memory limit |
+| 4 | **A\*** | Yes | Yes, with admissible h (consistent h for graph search without reopening) | Depends on h; still exponential | O(nodes generated), open/closed sets | Educational; demonstrates memory limit |
 | 5 | **IDA\*** | Yes | Yes, with admissible h | Depends on h | O(d) | **Final solver engine** (both Kociemba phases) |
 | 6 | **Kociemba Two-Phase** | Yes (finds a valid solution) | Not in general (docs/05) | Fast in practice | Tables + O(d) | **Final solver** |
 

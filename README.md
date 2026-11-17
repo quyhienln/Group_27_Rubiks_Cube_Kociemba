@@ -14,8 +14,8 @@ classical state-space search (BFS, iterative deepening, A\*, IDA\*), to Herbert 
 
 ## Why it exists
 
-The cube is a compact, well-defined, enormous search problem — about 4.3 × 10¹⁹ reachable
-states — that makes the strengths and limits of classical AI search very concrete. The
+The cube is a compact, well-defined, enormous search problem, about 4.3 × 10¹⁹ reachable
+states, which makes the strengths and limits of classical AI search very concrete. The
 project exists to:
 
 - build a solver whose correctness can be argued and tested, not just observed;
@@ -33,7 +33,7 @@ project exists to:
 | Goal test | The state equals the solved state |
 | Path cost | Number of moves (HTM by default; see [glossary](docs/02-glossary-and-notation.md)) |
 | Heuristic | A lower bound on remaining moves, read from a precomputed pruning table |
-| Algorithm | IDA\* — memory-light, optimal with an admissible heuristic |
+| Algorithm | IDA\*: memory-light, optimal with an admissible heuristic |
 
 No machine learning is involved. The "intelligence" is search guided by provably admissible
 heuristics.

@@ -1,4 +1,4 @@
-# 00 — Project Charter
+# 00: Project Charter
 
 ## Problem statement
 

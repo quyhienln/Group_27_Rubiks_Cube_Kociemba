@@ -1,4 +1,4 @@
-# 10 — Roadmap and Milestones
+# 10: Roadmap and Milestones
 
 Milestones are sequential unless stated otherwise. A milestone is complete only when every exit
 criterion is met and the evidence is recorded in [PROJECT_STATUS.md](../PROJECT_STATUS.md).
@@ -13,7 +13,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 
 ---
 
-## M0 — Repository Bootstrap
+## M0: Repository Bootstrap
 
 - **Objective:** a documented, private repository from which any engineer can start M1.
 - **Prerequisites:** none.
@@ -28,7 +28,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Primary risks:** inaccurate algorithm facts in the documents (mitigated by the re-check gate in
   docs/05 before M3).
 
-## M1 — Cube Mathematical Model
+## M1: Cube Mathematical Model
 
 - **Objective:** a canonical, validated cubie-level cube model with exact move semantics.
 - **Prerequisites:** M0 complete; docs/02 and docs/04 reviewed.
@@ -42,7 +42,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Required verification:** test runner output in the PR; review by the cube-model owner.
 - **Primary risks:** wrong move or orientation conventions; parity bugs (docs/12, R1–R2).
 
-## M2 — Foundational Search
+## M2: Foundational Search
 
 - **Objective:** generic search algorithms and baseline heuristics, measured on shallow scrambles.
 - **Prerequisites:** M1 move and validation contracts merged.
@@ -54,10 +54,10 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Required verification:** tests in docs/08 sections 4–5 relevant to generic search; measured reports.
 - **Primary risks:** non-admissible heuristics; underestimating search cost on deeper scrambles.
 
-## M3 — Kociemba Phase 1
+## M3: Kociemba Phase 1
 
 - **Objective:** a correct Phase 1 search into G1.
-- **Prerequisites:** M2 complete; **docs/05 re-checked against the primary references** (all ⟐
+- **Prerequisites:** M2 complete; **docs/05 re-checked against the primary references** (all [verify]
   items confirmed or corrected); slice ranking formula written into docs/05.
 - **Work packages:** twist, flip, slice coordinates; move tables; twist×slice and flip×slice
   pruning tables; table caching with checksums; Phase 1 candidate enumeration.
@@ -69,7 +69,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
   Phase 1 owner and one other contributor.
 - **Primary risks:** coordinate encoding mismatches; incorrect pruning tables.
 
-## M4 — Kociemba Phase 2 and Integrated Solver
+## M4: Kociemba Phase 2 and Integrated Solver
 
 - **Objective:** a complete Two-Phase solver returning replay-verified solutions.
 - **Prerequisites:** M3 complete; Phase 2 ranking formulas written into docs/05.
@@ -83,7 +83,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Required verification:** full docs/08 suite; benchmark run following docs/09.
 - **Primary risks:** parity errors in Phase 2; memory; slow pure-Python search.
 
-## M5 — Optimization and Research
+## M5: Optimization and Research
 
 - **Objective:** understand and improve performance through controlled experiments.
 - **Prerequisites:** M4 complete with a baseline benchmark.
@@ -95,7 +95,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Required verification:** docs/09 protocol; full test suite after each change.
 - **Primary risks:** performance regressions; non-reproducible measurements; complexity creep.
 
-## M6 — Verification and Benchmarking
+## M6: Verification and Benchmarking
 
 - **Objective:** a large deterministic verification suite and a final benchmark report.
 - **Prerequisites:** M5 optimizations merged (or explicitly deferred).
@@ -107,7 +107,7 @@ M0 ──▶ M1 ──▶ M2 ──▶ M3 ──▶ M4 ──▶ M5 ──▶ M6
 - **Required verification:** independent re-run of the benchmark by a second contributor.
 - **Primary risks:** unclear metrics; benchmark conditions differing between runs.
 
-## M7 — Visualization and Final Presentation
+## M7: Visualization and Final Presentation
 
 - **Objective:** optional interactive 3D playback and the final project report.
 - **Prerequisites:** M4 for UI work; M6 for the final report. UI scope decided (docs/12).

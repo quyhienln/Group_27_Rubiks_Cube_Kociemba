@@ -1,4 +1,4 @@
-# 01 — Scope and Success Criteria
+# 01: Scope and Success Criteria
 
 Each criterion has an ID so tests, PRs, and reports can refer to it. "Provisional" means the
 value is a planning target, to be confirmed or revised by measurement; no measurement exists yet.

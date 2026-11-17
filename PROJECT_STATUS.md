@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-11-17
-**Current phase:** M0 — Repository Bootstrap
+**Current phase:** M0: Repository Bootstrap
 **M0 status:** Complete
 **Implementation status:** Not started. No solver code exists.
 
@@ -10,7 +10,7 @@
 | Milestone | Status |
 |---|---|
 | M0 Repository Bootstrap | Complete |
-| M1 Cube Mathematical Model | Not started — next approved milestone |
+| M1 Cube Mathematical Model | Not started, next approved milestone |
 | M2 Foundational Search | Not started |
 | M3 Kociemba Phase 1 | Not started |
 | M4 Kociemba Phase 2 and integrated solver | Not started |
@@ -46,8 +46,9 @@ Only repository structure and documentation can be verified at this stage.
 - No algorithm has been implemented or tested. Nothing in this repository solves a cube.
 - The primary Kociemba pages (kociemba.org) could not be reached on 2026-11-17 (connection
   refused). The cubie conventions, coordinate sizes, and search structure were instead
-  cross-checked by reading Kociemba's reference implementation on GitHub. Items marked ⟐ in [docs/05](docs/05-kociemba-two-phase.md) (notably the Phase 1 ≤ 12
-  and Phase 2 ≤ 18 move bounds) **must be checked against the primary pages before M3 starts**.
+  cross-checked by reading Kociemba's reference implementation on GitHub. Items marked
+  [verify] in [docs/05](docs/05-kociemba-two-phase.md) (notably the Phase 1 ≤ 12 and
+  Phase 2 ≤ 18 move bounds) **must be checked against the primary pages before M3 starts**.
 - All performance targets are provisional; no measurements exist.
 
 ## Open decisions
@@ -58,5 +59,5 @@ scope; licensing and public release policy.
 
 ## Next approved milestone
 
-**M1 — Implement the canonical Rubik's Cube 3×3 state representation, legal move
+**M1: Implement the canonical Rubik's Cube 3×3 state representation, legal move
 operations, and state-validity verification.** Not started; begin with ADR-0002 (tooling).
