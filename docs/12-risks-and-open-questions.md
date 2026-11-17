@@ -1,0 +1,43 @@
+# 12 — Risks and Open Questions
+
+## Risk register
+
+Likelihood and impact: L (low), M (medium), H (high).
+
+| ID | Risk | Likelihood | Impact | Mitigation | Detection |
+|---|---|---|---|---|---|
+| R1 | **Incorrect move conventions** (wrong direction, wrong cubie cycle, wrong composition order) | M | H | Binding table in docs/04; reference examples; ADR for any change | Move unit tests, order tests, independent reference states |
+| R2 | **Invalid orientation or parity calculations** | M | H | Formulas fixed in docs/04; property tests on every move | Invariant property tests; negative tests |
+| R3 | **Heuristics that overestimate** (loses optimality inside phases, may miss short solutions) | M | H | Only BFS-derived projected distances; max (not sum) combination | Admissibility and consistency tests (docs/08 §4) |
+| R4 | **Incorrect pruning tables** (bugs in BFS fill, wrong goal, wrong move set for Phase 2) | M | H | Deterministic generation; checksums; exhaustive goal/entry checks | Table tests; IDA\* vs BFS cross-checks |
+| R5 | **Coordinate encoding mismatches** between modules or contributors | M | H | Single `coordinates.py`; formulas written in docs/05 before code | Exhaustive encode/decode and move-table consistency tests |
+| R6 | **Excessive table memory** | M | M | Start with the small baseline tables of docs/05; measure before adopting larger ones | Peak memory metric in benchmarks |
+| R7 | **Performance regressions** | M | M | Benchmarks before/after for performance-relevant PRs | Benchmark comparison in PR template |
+| R8 | **Non-reproducible benchmark conditions** | M | M | docs/09 protocol: seeds, metadata, warm-up, repeated runs | Second contributor re-runs key results |
+| R9 | **Unclear solution metrics** (mixing HTM/QTM, random-move vs random-state) | L | M | HTM default; labels required; dataset kind stated in every report | Review checklist |
+| R10 | **Divergent implementations across contributors** | M | M | Contracts in docs/07; owners; shared tests | Integration tests; review |
+| R11 | **Primary references not yet re-verified** (kociemba.org unreachable during M0; conventions cross-checked only against the reference implementation's source) | M | M | Re-check gate before M3 (docs/05 ⟐ items) | M3 prerequisite checklist |
+| R13 | **License contamination** from the GPL-3.0 reference implementation | L | H | Read and compare only; never copy code (docs/05 §5) | Review |
+| R12 | **Pure-Python speed insufficient** for interactive solving | M | M | Profile first; table packing; targeted C++ only via ADR | Benchmarks in M4/M5 |
+
+## Open decisions
+
+None of these is resolved. Each needs a recorded decision (ADR or status update) at the
+milestone indicated.
+
+| ID | Question | Options | Decide by |
+|---|---|---|---|
+| D1 | **Python only, or targeted C++ optimization?** | Pure Python; Python + C++ extension for hot loops; other acceleration (e.g. compiled Python subsets) | After M4 baseline measurements (M5) |
+| D2 | **Exact table design and memory budget** | Baseline projected tables (≈ 1 M entries each); symmetry-reduced larger Phase 1 table; packing level | M3 (baseline), M5 (upgrades) |
+| D3 | **Initial benchmark corpus** | Sizes of `random-state` and `shallow-dN`; seeds; whether to include a published external corpus | Start of M4 |
+| D4 | **UI scope** | None; minimal playback; interactive solving with facelet input | Before M7 |
+| D5 | **Public release and licensing** | Stay private; publish with a chosen open-source license; publish documentation only | Before any public release |
+| D6 | **Python version and tooling** (manifest format, test runner, formatter, type checker) | | Start of M1 (ADR) |
+| D7 | **Default target length and time budget** for the solver | | After M4 measurements |
+| D8 | **Facelet input** priority (M1 vs later) | | During M1 |
+
+## Questions to re-check against primary sources (before M3)
+
+- Exact Phase 1 and Phase 2 maximum depths as reported by Kociemba (docs/05 ⟐).
+- The pruning-table combinations Kociemba used originally and in later implementations.
+- Kociemba's exact coordinate ranking conventions (if we choose to match them for cross-checking).

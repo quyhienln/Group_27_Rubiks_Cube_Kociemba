@@ -1,0 +1,177 @@
+# 07 — Architecture and Module Contracts
+
+All filenames below are **proposed future modules**. None exist yet. They are specified here,
+not as empty source files, so that interfaces are agreed before code is written. Contracts list
+inputs, outputs, invariants, and dependencies; function bodies are deliberately absent.
+
+## Layering
+
+```text
+  src/kociemba ──imports──▶ src/search   (generic; imports nothing from src/)
+       │
+       └──────imports─────▶ src/cube     (imports nothing from src/)
+
+  visualization/ ◀── move text only (no imports in either direction)
+```
+
+Dependency rules:
+
+1. `src/cube` depends on the standard library only.
+2. `src/search` depends on the standard library only. It is generic and knows nothing about cubes.
+3. `src/kociemba` may import `src/cube` and `src/search`.
+4. Nothing in `src/` imports from `visualization/`, `benchmarks/`, `experiments/`, or `tests/`.
+5. `tests/`, `benchmarks/`, and `experiments/` may import from `src/`.
+
+No microservices, plugin frameworks, dependency-injection containers, or abstract base classes
+with one implementation. Plain modules and functions; small value types where useful.
+
+## Directory responsibilities
+
+| Directory | Responsibility |
+|---|---|
+| `src/cube/` | Cube states, move semantics, composition and inverse, legality checks, parsing/formatting of moves, scrambles. Coordinate-independent. |
+| `src/search/` | Generic BFS, IDDFS, A\*, IDA\*; heuristic composition helpers; search statistics. |
+| `src/kociemba/` | Coordinate encodings, move tables, pruning tables, Phase 1, Phase 2, solver orchestration. |
+| `tests/unit/` | Example-based tests per module. |
+| `tests/property/` | Property-based tests of invariants (random states and sequences). |
+| `tests/integration/` | End-to-end solver tests with replay verification. |
+| `tests/regression/` | Fixed states that once failed or are reference cases. |
+| `benchmarks/datasets/` | Versioned, deterministic benchmark inputs (small, human-curated, committed). |
+| `benchmarks/results/` | Summarized results that a report cites (raw output is not committed). |
+| `experiments/reports/` | Hypothesis-driven experiment reports. |
+| `visualization/` | Optional 3D playback (M7). |
+| `data/` | Small reference data (e.g. reference states from external sources). Generated tables are not stored here in Git. |
+
+## Module contracts
+
+### `src/cube/state.py`
+
+- **Purpose:** the immutable cube state value (`cp, co, ep, eo`) as defined in
+  [docs/04](04-cube-model-and-validity.md); composition, inverse, equality, hashing, solved state.
+- **Inputs:** four integer sequences.
+- **Outputs:** state values.
+- **Invariants:** composition follows the docs/04 formulas exactly; `a * a⁻¹ = identity`;
+  states are never mutated after construction.
+- **Depends on:** `validation.py` (for checked construction).
+
+### `src/cube/moves.py`
+
+- **Purpose:** the 18 move states, move indices (docs/02), applying moves and sequences,
+  parsing and formatting notation, inverting sequences, scramble generation.
+- **Inputs:** state, move index or text sequence, seed for scrambles.
+- **Outputs:** new state; list of move indices; canonical text.
+- **Invariants:** the six basic move definitions match the docs/04 table; `X2 = X*X`,
+  `X' = X*X*X`; legal input ⇒ legal output; parsing rejects unknown tokens with position;
+  scrambles are deterministic for a given seed.
+- **Depends on:** `state.py`.
+
+### `src/cube/validation.py`
+
+- **Purpose:** check V1–V5 (and later F1–F4) from docs/04.
+- **Inputs:** raw arrays or a state (later, facelet strings).
+- **Outputs:** success, or an exception whose type/code identifies the violated constraint.
+- **Invariants:** pure; never "repairs" a state; every constraint independently testable.
+- **Depends on:** nothing in `src/` beyond simple shared constants.
+
+(Facelet conversion, when added, gets its own module in `src/cube/` with a contract added here first.)
+
+### `src/search/ida_star.py`
+
+- **Purpose:** generic IDA\*; also home to small generic BFS/IDDFS/A\* implementations for M2
+  unless they grow large enough to merit separate modules (decide in M2, record here).
+- **Inputs:** start state; `successors(state) -> iterable of (move, next_state)`;
+  `is_goal(state)`; admissible `h(state) -> int`; optional depth limit, node budget, and a
+  hook to prune move pairs (e.g. same-face repeats).
+- **Outputs:** a move list (or none), plus statistics: nodes expanded per iteration, final
+  bound, elapsed time, and the reason for stopping (found, exhausted, budget).
+- **Invariants:** with admissible h and no budget cut-off, the returned path is optimal for the
+  given move set and goal; returns every solution at a bound when asked to enumerate (needed by
+  Phase 1); never mutates states.
+- **Depends on:** standard library only.
+
+### `src/search/heuristics.py`
+
+- **Purpose:** generic heuristic helpers: max-combination of admissible heuristics, BFS-based
+  pattern-database construction over an abstract finite space given a move function.
+- **Inputs:** move function on integer-coded states, space size, goal values.
+- **Outputs:** distance arrays; combined heuristic functions.
+- **Invariants:** BFS tables contain exact projected distances; unreached entries are marked
+  explicitly (never 0).
+- **Depends on:** standard library only.
+
+### `src/kociemba/coordinates.py`
+
+- **Purpose:** encode/decode Phase 1 coordinates (twist, flip, slice) and Phase 2 coordinates
+  (corners, ud_edges, slice_sorted) per [docs/05](05-kociemba-two-phase.md).
+- **Inputs:** cube state ↔ integer.
+- **Outputs:** integer in the documented range; for decode, a representative state.
+- **Invariants:** `encode(decode(x)) = x` for every x in range; solved state encodes to the
+  documented goal values; ranges exactly 2,187 / 2,048 / 495 / 40,320 / 40,320 / 24; Phase 2
+  coordinates are only computed for states in G1 (else error).
+- **Depends on:** `src/cube`.
+
+### `src/kociemba/move_tables.py`
+
+- **Purpose:** build, save, load, and checksum `T[coord][move] -> coord` for each coordinate.
+- **Inputs:** coordinate definitions, move set.
+- **Outputs:** tables (in memory; on-disk cache outside Git).
+- **Invariants:** `T[c][m] = encode(decode(c) * move m)` for all c, m; deterministic; checksum
+  recorded and verified on load.
+- **Depends on:** `coordinates.py`, `src/cube`.
+
+### `src/kociemba/pruning_tables.py`
+
+- **Purpose:** build, save, load, and checksum the Phase 1 and Phase 2 pruning tables (docs/05).
+- **Inputs:** move tables, goal values, move set.
+- **Outputs:** distance tables and lookup functions.
+- **Invariants:** exact BFS distances in the projected space (hence admissible and consistent);
+  goal entries are 0; Phase 2 tables use only Phase 2 moves; unreachable entries marked.
+- **Depends on:** `move_tables.py`, `src/search/heuristics.py`.
+
+### `src/kociemba/phase1.py`
+
+- **Purpose:** enumerate Phase 1 solutions (all solutions of each length in increasing order).
+- **Inputs:** Phase 1 coordinates of the start state, tables, maximum depth.
+- **Outputs:** a lazy stream of move lists, each taking the state into G1.
+- **Invariants:** every yielded sequence ends in G1; its last move is not a Phase 2 move (except
+  the empty sequence when the start is already in G1); no same-face repeats.
+- **Depends on:** `src/search/ida_star.py`, tables.
+
+### `src/kociemba/phase2.py`
+
+- **Purpose:** solve a G1 state to solved using only Phase 2 moves, within a given length bound.
+- **Inputs:** cube state in G1, tables, maximum length.
+- **Outputs:** move list or none (if no solution within the bound).
+- **Invariants:** uses only the 10 Phase 2 moves; optimal within G1 for the bound; rejects
+  non-G1 input.
+- **Depends on:** `src/search/ida_star.py`, tables, `coordinates.py`.
+
+### `src/kociemba/solver.py`
+
+- **Purpose:** public entry point; validates input, runs the candidate loop (docs/05 §4), returns
+  the best solution.
+- **Inputs:** cube state (later also facelet string or scramble text); target length; time budget.
+- **Outputs:** solution moves in canonical text, length (HTM), and a report: Phase 1/Phase 2
+  split, candidates examined, nodes expanded, whether the target was met or which limit stopped
+  the search, table load time vs solve time.
+- **Invariants:** rejects illegal states before searching; every returned solution is replayed
+  on the input and confirmed solved before returning (a failed replay is a bug and raises);
+  never claims optimality unless the exhaustive condition of docs/05 holds.
+- **Depends on:** everything above. Never on `visualization/`.
+
+## Data flow (integrated solver)
+
+```text
+input state --validate--> legal state
+  --encode phase1 coords--> IDA* phase1 (stream of candidates)
+      for each candidate: apply moves to the real state --> G1 state
+         --encode phase2 coords--> IDA* phase2 (bounded by best - d1 - 1)
+         --> improved solution? record
+  --> best solution --replay check--> output text + report
+```
+
+## Interface for visualization (M7)
+
+The visualization receives only: the scramble or initial facelet string, and the solution as
+canonical move text. It re-implements nothing from the solver beyond rendering, and it may be
+replaced or deleted without affecting `src/`.
