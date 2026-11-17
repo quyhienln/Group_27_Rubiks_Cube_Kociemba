@@ -1,4 +1,4 @@
-# 04 — Cube Model and Validity
+# 04: Cube Model and Validity
 
 **Binding document.** Changes require an ADR and owner review ([CONTRIBUTING.md](../CONTRIBUTING.md#mathematical-correctness)).
 

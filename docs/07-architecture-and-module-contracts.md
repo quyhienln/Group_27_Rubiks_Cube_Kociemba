@@ -1,4 +1,4 @@
-# 07 — Architecture and Module Contracts
+# 07: Architecture and Module Contracts
 
 All filenames below are **proposed future modules**. None exist yet. They are specified here,
 not as empty source files, so that interfaces are agreed before code is written. Contracts list

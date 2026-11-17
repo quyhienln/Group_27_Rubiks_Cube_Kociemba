@@ -64,5 +64,5 @@ therefore let a newcomer start correctly from the documentation alone.
 ## Follow-up actions
 
 - M1 start: ADR-0002 on Python version and tooling (test runner, manifest format, formatter).
-- Before M3: re-verify docs/05 against kociemba.org (items marked ⟐).
+- Before M3: re-verify docs/05 against kociemba.org (items marked [verify]).
 - Before any public release: decide the license (D5).

@@ -1,4 +1,4 @@
-# 05 — Kociemba's Two-Phase Algorithm
+# 05: Kociemba's Two-Phase Algorithm
 
 **Binding document** for coordinate and phase definitions. Changes require an ADR and owner
 review ([CONTRIBUTING.md](../CONTRIBUTING.md#mathematical-correctness)).
@@ -10,7 +10,7 @@ review ([CONTRIBUTING.md](../CONTRIBUTING.md#mathematical-correctness)).
 > implementation on GitHub, the coordinate sizes (`defs.py`), the solved slice coordinate being 0,
 > the Phase 2 move set, the symmetry-reduced Phase 1 pruning table, and the Phase 1 search loop
 > (`solver.py`). **Before M3 begins, a contributor must re-read the kociemba.org pages and
-> confirm or correct every item marked ⟐.** Items marked *(project decision)* are our choices,
+> confirm or correct every item marked [verify].** Items marked *(project decision)* are our choices,
 > not facts about the algorithm.
 
 ## 1. Idea
@@ -72,7 +72,7 @@ A pruning table stores, for every value of a *projection* of the state, the exac
 moves needed to solve that projection. Because solving the full Phase 1 problem also solves
 each projection, the stored value is a **lower bound**, so the heuristic is admissible.
 
-Baseline design (*project decision*, following the classic approach ⟐):
+Baseline design (*project decision*, following the classic approach [verify]):
 
 | Table | Entries | Heuristic contribution |
 |---|---|---|
@@ -94,7 +94,7 @@ memory cost and benefit for *our* implementation must be measured, not assumed.
 IDA\* over (twist, flip, slice) with bound *d₁* = h₁(start), h₁ + 1, ... A Phase 1 solution is a
 sequence of length exactly *d₁* ending in G1.
 
-Kociemba reports that every state can be brought into G1 in at most **12** moves (HTM) ⟐.
+Kociemba reports that every state can be brought into G1 in at most **12** moves (HTM) [verify].
 
 ## 3. Phase 2
 
@@ -147,7 +147,7 @@ parity relation.
 
 ### Pruning tables
 
-Baseline design (*project decision* ⟐):
+Baseline design (*project decision* [verify]):
 
 | Table | Entries |
 |---|---|
@@ -160,14 +160,14 @@ measured using the 10 Phase 2 moves only.
 ### Search
 
 IDA\* with the 10 moves. Kociemba reports that every G1 state can be solved within G1 in at most
-**18** moves (HTM) ⟐. Note that this bound concerns Phase 2 moves only; an optimal *global*
+**18** moves (HTM) [verify]. Note that this bound concerns Phase 2 moves only; an optimal *global*
 solution for a G1 state may leave G1 and be shorter.
 
 ## 4. Combining the phases
 
 A complete solution is `phase1_moves + phase2_moves`, with length *d₁ + d₂*. Taking the first
 Phase 1 solution and appending the first Phase 2 solution gives a **valid** solution of at most
-12 + 18 = 30 moves ⟐, but usually not a short one: a short Phase 1 solution may land on a G1
+12 + 18 = 30 moves [verify], but usually not a short one: a short Phase 1 solution may land on a G1
 state that is far from solved.
 
 ### Why multiple Phase 1 candidates matter

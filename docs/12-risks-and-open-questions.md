@@ -1,4 +1,4 @@
-# 12 — Risks and Open Questions
+# 12: Risks and Open Questions
 
 ## Risk register
 
@@ -16,7 +16,7 @@ Likelihood and impact: L (low), M (medium), H (high).
 | R8 | **Non-reproducible benchmark conditions** | M | M | docs/09 protocol: seeds, metadata, warm-up, repeated runs | Second contributor re-runs key results |
 | R9 | **Unclear solution metrics** (mixing HTM/QTM, random-move vs random-state) | L | M | HTM default; labels required; dataset kind stated in every report | Review checklist |
 | R10 | **Divergent implementations across contributors** | M | M | Contracts in docs/07; owners; shared tests | Integration tests; review |
-| R11 | **Primary references not yet re-verified** (kociemba.org unreachable during M0; conventions cross-checked only against the reference implementation's source) | M | M | Re-check gate before M3 (docs/05 ⟐ items) | M3 prerequisite checklist |
+| R11 | **Primary references not yet re-verified** (kociemba.org unreachable during M0; conventions cross-checked only against the reference implementation's source) | M | M | Re-check gate before M3 (docs/05 [verify] items) | M3 prerequisite checklist |
 | R13 | **License contamination** from the GPL-3.0 reference implementation | L | H | Read and compare only; never copy code (docs/05 §5) | Review |
 | R12 | **Pure-Python speed insufficient** for interactive solving | M | M | Profile first; table packing; targeted C++ only via ADR | Benchmarks in M4/M5 |
 
@@ -38,6 +38,6 @@ milestone indicated.
 
 ## Questions to re-check against primary sources (before M3)
 
-- Exact Phase 1 and Phase 2 maximum depths as reported by Kociemba (docs/05 ⟐).
+- Exact Phase 1 and Phase 2 maximum depths as reported by Kociemba (docs/05 [verify]).
 - The pruning-table combinations Kociemba used originally and in later implementations.
 - Kociemba's exact coordinate ranking conventions (if we choose to match them for cross-checking).

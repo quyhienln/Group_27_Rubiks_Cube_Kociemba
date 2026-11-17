@@ -1,4 +1,4 @@
-# 08 — Testing and Verification Strategy
+# 08: Testing and Verification Strategy
 
 No tests exist yet. This document defines what will be tested, how, and in which milestone.
 Development is test-driven ([CONTRIBUTING.md](../CONTRIBUTING.md#tests)): every test below is written first,
