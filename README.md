@@ -124,15 +124,3 @@ Full milestone definitions and exit criteria:
 | [12 Risks and open questions](docs/12-risks-and-open-questions.md) | Risk register, open decisions |
 | [13 References](docs/13-references.md) | Primary and educational sources |
 
-## How to begin contributing
-
-1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
-2. Read [PROJECT_STATUS.md](PROJECT_STATUS.md).
-3. Read docs 02–04 before writing any cube code; the conventions there are binding.
-4. Start M1 on a feature branch as described in the roadmap.
-
-## License
-
-No license has been chosen. The repository is private. Licensing is an open decision that
-must be settled before any public release (see
-[docs/12-risks-and-open-questions.md](docs/12-risks-and-open-questions.md)).
