@@ -11,7 +11,7 @@
 |---|---|
 | M0 Repository Bootstrap | Complete |
 | M1 Cube Mathematical Model | Complete (2026-12-03): 123 tests pass, incl. geometric cross-check |
-| M2 Foundational Search | Not started |
+| M2 Foundational Search | Complete (2026-12-03): BFS, IDDFS, A*, IDA*, datasets, X1 and X2 reports |
 | M3 Kociemba Phase 1 | Not started |
 | M4 Kociemba Phase 2 and integrated solver | Not started |
 | M5 Optimization and Research | Not started |
