@@ -89,9 +89,13 @@ with one implementation. Plain modules and functions; small value types where us
   unless they grow large enough to merit separate modules (decide in M2, record here).
 - **Inputs:** start state; `successors(state) -> iterable of (move, next_state)`;
   `is_goal(state)`; admissible `h(state) -> int`; optional depth limit, node budget, and a
-  hook to prune move pairs (e.g. same-face repeats).
+  hook to prune move pairs (e.g. same-face repeats), a wall-clock `deadline`, and a
+  `should_stop()` hook (polled every 256 nodes, returns a reason string or None). The depth
+  limit of an enumeration may be a callable that is re-read before each deepening, so a caller
+  can shrink it as better solutions are found.
 - **Outputs:** a move list (or none), plus statistics: nodes expanded per iteration, final
-  bound, elapsed time, and the reason for stopping (found, exhausted, budget).
+  bound, elapsed time, and the reason for stopping (found, exhausted, budget, time, or any
+  reason returned by `should_stop`).
 - **Invariants:** with admissible h and no budget cut-off, the returned path is optimal for the
   given move set and goal; returns every solution at a bound when asked to enumerate (needed by
   Phase 1); never mutates states.
@@ -135,6 +139,19 @@ with one implementation. Plain modules and functions; small value types where us
 - **Invariants:** exact BFS distances in the projected space (hence admissible and consistent);
   goal entries are 0; Phase 2 tables use only Phase 2 moves; unreachable entries marked.
 - **Depends on:** `move_tables.py`, `src/search/heuristics.py`.
+
+### `src/kociemba/tables.py`
+
+- **Purpose:** build or load every move and pruning table through the checksummed cache
+  ([ADR-0004](decisions/0004-coordinate-ranking-and-table-cache.md)); `python -m kociemba.tables
+  --record` regenerates `checksums.json`.
+- **Inputs:** optional cache directory (default `data/generated/`, ignored by Git; override with
+  `KOCIEMBA_TABLE_DIR`).
+- **Outputs:** a `Tables` value: move tables, pruning tables, and the seconds spent (reported
+  separately from solve time).
+- **Invariants:** a table read from disk matches its recorded SHA-256; a rebuilt table that does
+  not match raises `ChecksumError`; regeneration is deterministic.
+- **Depends on:** `coordinates.py`, `move_tables.py`, `pruning_tables.py`.
 
 ### `src/kociemba/phase1.py`
 
