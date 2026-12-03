@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-03
 **Current phase:** M0: Repository Bootstrap
 **M0 status:** Complete
 **Implementation status:** Not started. No solver code exists.
@@ -10,7 +10,7 @@
 | Milestone | Status |
 |---|---|
 | M0 Repository Bootstrap | Complete |
-| M1 Cube Mathematical Model | Not started, next approved milestone |
+| M1 Cube Mathematical Model | Complete (2026-12-03): 123 tests pass, incl. geometric cross-check |
 | M2 Foundational Search | Not started |
 | M3 Kociemba Phase 1 | Not started |
 | M4 Kociemba Phase 2 and integrated solver | Not started |

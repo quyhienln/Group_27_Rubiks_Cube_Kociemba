@@ -144,13 +144,62 @@ Contracts only; no code exists. Names are provisional and fixed in
 | Parse / format moves | text ↔ move indices | | Per [docs/02](02-glossary-and-notation.md); rejects unknown tokens |
 | Inverse sequence | moves | moves | Reversed order, each move inverted |
 | Scramble | seed, length *or* "random state" | moves or state | Deterministic for a given seed |
-| Facelet ↔ cubie (future) | 54-char string ↔ state | | Checks F1–F4 |
+| Facelet ↔ cubie | 54-char string ↔ state | | Checks F1–F4 |
 
-**Facelet string format (future):** 54 characters, faces in order U, R, F, D, L, B, nine
+**Facelet string format:** 54 characters, faces in order U, R, F, D, L, B, nine
 facelets per face, each character one of `URFDLB` (the face whose center has that color). The
-solved cube is `UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB`. The facelet numbering
-within each face must be specified (with a diagram) in this document before facelet code is
-written.
+solved cube is `UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB`.
+
+### Facelet numbering ([ADR-0003](decisions/0003-facelet-convention.md))
+
+Each face is read row by row in the standard unfolded net below. U is seen from above with B at
+the top; D is seen from below with F at the top; R, F, L, B are seen from outside with U at the
+top. Facelet *Xk* is character `9 * face_index(X) + (k - 1)` of the string (U=0, R=1, F=2, D=3,
+L=4, B=5), so U1 is character 0 and B9 is character 53.
+
+```text
+             +----------+
+             | U1 U2 U3 |
+             | U4 U5 U6 |
+             | U7 U8 U9 |
+  +----------+----------+----------+----------+
+  | L1 L2 L3 | F1 F2 F3 | R1 R2 R3 | B1 B2 B3 |
+  | L4 L5 L6 | F4 F5 F6 | R4 R5 R6 | B4 B5 B6 |
+  | L7 L8 L9 | F7 F8 F9 | R7 R8 R9 | B7 B8 B9 |
+  +----------+----------+----------+----------+
+             | D1 D2 D3 |
+             | D4 D5 D6 |
+             | D7 D8 D9 |
+             +----------+
+```
+
+**Corner facelets**, in orientation order (U/D facelet first, then clockwise):
+
+| Corner | Facelets |
+|---|---|
+| 0 URF | U9 R1 F3 |
+| 1 UFL | U7 F1 L3 |
+| 2 ULB | U1 L1 B3 |
+| 3 UBR | U3 B1 R3 |
+| 4 DFR | D3 F9 R7 |
+| 5 DLF | D1 L9 F7 |
+| 6 DBL | D7 B9 L7 |
+| 7 DRB | D9 R9 B7 |
+
+**Edge facelets**, reference facelet first (U/D for layer edges, F/B for slice edges):
+
+| Edge | Facelets | Edge | Facelets | Edge | Facelets |
+|---|---|---|---|---|---|
+| 0 UR | U6 R2 | 4 DR | D6 R8 | 8 FR | F6 R4 |
+| 1 UF | U8 F2 | 5 DF | D2 F8 | 9 FL | F4 L6 |
+| 2 UL | U4 L2 | 6 DL | D4 L8 | 10 BL | B6 L4 |
+| 3 UB | U2 B2 | 7 DB | D8 B8 | 11 BR | B4 R6 |
+
+**Conversion.** For corner position *i* holding cubie `cp[i]` with orientation `co[i]`, facelet
+`(n + co[i]) mod 3` of position *i* shows sticker *n* of the cubie's home list, i.e. the color
+of face letter *n* of the cubie's name. Edges are analogous with `eo` mod 2. Reading a facelet
+string back finds, for each position, the cubie whose color set matches (F3) and the
+orientation as the index of the U/D color (corners) or reference color (edges).
 
 ## Reference examples (required before M1 completes)
 

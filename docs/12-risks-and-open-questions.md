@@ -32,9 +32,9 @@ milestone indicated.
 | D3 | **Initial benchmark corpus** | Sizes of `random-state` and `shallow-dN`; seeds; whether to include a published external corpus | Start of M4 |
 | D4 | **UI scope** | None; minimal playback; interactive solving with facelet input | Before M7 |
 | D5 | **Public release and licensing** | Stay private; publish with a chosen open-source license; publish documentation only | Before any public release |
-| D6 | **Python version and tooling** (manifest format, test runner, formatter, type checker) | | Start of M1 (ADR) |
+| D6 | **Python version and tooling** (manifest format, test runner, formatter, type checker) | **Decided 2026-12-03:** [ADR-0002](decisions/0002-python-tooling.md) | Start of M1 (ADR) |
 | D7 | **Default target length and time budget** for the solver | | After M4 measurements |
-| D8 | **Facelet input** priority (M1 vs later) | | During M1 |
+| D8 | **Facelet input** priority (M1 vs later) | **Decided 2026-12-03:** in M1, [ADR-0003](decisions/0003-facelet-convention.md) | During M1 |
 
 ## Questions to re-check against primary sources (before M3)
 

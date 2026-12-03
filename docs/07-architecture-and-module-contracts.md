@@ -73,7 +73,15 @@ with one implementation. Plain modules and functions; small value types where us
 - **Invariants:** pure; never "repairs" a state; every constraint independently testable.
 - **Depends on:** nothing in `src/` beyond simple shared constants.
 
-(Facelet conversion, when added, gets its own module in `src/cube/` with a contract added here first.)
+### `src/cube/facelets.py`
+
+- **Purpose:** convert between cube states and 54-character facelet strings (docs/04 "Facelet
+  numbering", [ADR-0003](decisions/0003-facelet-convention.md)).
+- **Inputs:** a state, or a facelet string in any six colors (centers define the faces).
+- **Outputs:** a facelet string over `URFDLB`, or a validated state.
+- **Invariants:** `from_facelets(to_facelets(s)) = s` for every legal s; F1-F3 are checked before
+  conversion and V1-V5 after it (F4), each raising `InvalidCubeError` with its code.
+- **Depends on:** `state.py`, `validation.py`.
 
 ### `src/search/ida_star.py`
 
