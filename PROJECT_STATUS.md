@@ -16,7 +16,7 @@
 | M4 Kociemba Phase 2 and integrated solver | Complete (2026-12-03): Phase 2, solver, CLI, benchmark runner; 100/100 random states replay-verified |
 | M5 Optimization and Research | Complete (2026-12-03): specialized Phase 2 (2.72x median, identical results), X5 time-budget study, D1 and D7 decided |
 | M6 Verification and Benchmarking | Not started |
-| M7 Visualization and Final Presentation | Not started (optional UI) |
+| M7 Visualization and Final Presentation | Complete (2026-12-03): local 3D playback UI and server; not yet checked in a real browser (see Known limitations) |
 
 ## Completed tasks (M0)
 
