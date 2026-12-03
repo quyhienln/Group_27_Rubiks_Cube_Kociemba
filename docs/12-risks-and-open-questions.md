@@ -28,9 +28,9 @@ milestone indicated.
 | ID | Question | Options | Decide by |
 |---|---|---|---|
 | D1 | **Python only, or targeted C++ optimization?** | **Decided 2026-12-03:** pure Python for now. A specialized Phase 2 search gave a measured 2.72× median speedup ([M5 report](../experiments/reports/2026-12-03-M5-phase2-specialization.md)); C++ would need an ADR and before/after evidence | After M4 baseline measurements (M5) |
-| D2 | **Exact table design and memory budget** | Baseline projected tables (≈ 1 M entries each); symmetry-reduced larger Phase 1 table; packing level | M3 (baseline), M5 (upgrades) |
+| D2 | **Exact table design and memory budget** | **Decided 2026-12-03 (baseline):** projected tables, one byte per pruning entry, no symmetry reduction; ten tables, 5.6 MB on disk, built in 36.1 s. Symmetry-reduced Phase 1 table and packing (X3, X6) deferred | M3 (baseline), M5 (upgrades) |
 | D3 | **Initial benchmark corpus** | **Decided 2026-12-03:** `random-state` 1,000 states and `shallow-d1..8` 100 each, base seed 20261203 (`benchmarks/datasets.py`, version 1); runs may use a documented prefix (e.g. first 100); no external corpus yet | Start of M4 |
-| D4 | **UI scope** | None; minimal playback; interactive solving with facelet input | Before M7 |
+| D4 | **UI scope** | **Decided 2026-12-03:** interactive local playback UI plus a stdlib server that calls the CLI by subprocess ([ADR-0005](decisions/0005-visualization-scope.md)) | Before M7 |
 | D5 | **Public release and licensing** | Stay private; publish with a chosen open-source license; publish documentation only | Before any public release |
 | D6 | **Python version and tooling** (manifest format, test runner, formatter, type checker) | **Decided 2026-12-03:** [ADR-0002](decisions/0002-python-tooling.md) | Start of M1 (ADR) |
 | D7 | **Default target length and time budget** for the solver | **Decided 2026-12-03:** target 22, time 5 s ([X5 report](../experiments/reports/2026-12-03-X5-time-budget.md)) | After M4 measurements |

@@ -134,7 +134,7 @@ data/generated/       table cache, ignored by Git, rebuilt and checksum-verified
 | M4 | Kociemba Phase 2 and integrated solver | Complete |
 | M5 | Optimization and Research | Complete (see PROJECT_STATUS for deferred items) |
 | M6 | Verification and Benchmarking | Complete (single-machine; independent re-run pending) |
-| M7 | Visualization and Final Presentation (optional UI) | Complete |
+| M7 | Visualization and Final Presentation (optional UI) | Complete (not yet checked in a real browser) |
 
 Full milestone definitions and exit criteria:
 [docs/10-roadmap-and-milestones.md](docs/10-roadmap-and-milestones.md).

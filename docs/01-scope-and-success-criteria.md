@@ -1,7 +1,7 @@
 # 01: Scope and Success Criteria
 
 Each criterion has an ID so tests, PRs, and reports can refer to it. "Provisional" means the
-value is a planning target, to be confirmed or revised by measurement; no measurement exists yet.
+value is a planning target, to be confirmed or revised by measurement. Status as of 2026-12-03.
 
 ## Correctness
 
@@ -51,9 +51,9 @@ generation time.
 
 | ID | Target | Status |
 |---|---|---|
-| P1 | 100% of benchmark states solved and replay-verified. | Provisional |
-| P2 | A documented, configurable cap on solution length; the solver keeps searching Phase 1 candidates until the cap is met or a time limit expires. Implemented (`--target`, `--time`, `--nodes`). Provisional default: target 22 HTM, 5 s; the M4 baseline reached 22 on 100/100 random states ([benchmarks/results/2026-12-03-m4-baseline.md](../benchmarks/results/2026-12-03-m4-baseline.md)). Confirmed by X5 (mean length 22.83 for the first solution, 21.07 after 1 s, 20.57 after 10 s; [report](../experiments/reports/2026-12-03-X5-time-budget.md)). | Met (default target 22, 5 s) |
-| P3 | Median solve time per state within a budget to be set after the first M4 measurements. First measurement (target 22, single run, not protocol-complete): median 393.9 ms, p99 3,284 ms. Budget set in M6. | Provisional, measured |
-| P4 | Table generation completes in a documented time on reference hardware; tables fit the memory budget decided in [docs/12](12-risks-and-open-questions.md). | Provisional |
+| P1 | 100% of benchmark states solved and replay-verified. Measured: 1000/1000 `random-state` and 100/100 `random-move-25` in each of 3 runs ([final benchmark](../benchmarks/results/2026-12-03-final-benchmark.md)). | Met |
+| P2 | A documented, configurable cap on solution length; the solver keeps searching Phase 1 candidates until the cap is met or a time limit expires. Implemented (`--target`, `--time`, `--nodes`). Provisional default: target 22 HTM, 5 s; the M4 baseline reached 22 on 100/100 random states ([benchmarks/results/2026-12-03-m4-baseline.md](../benchmarks/results/2026-12-03-m4-baseline.md)). Confirmed by X5 (mean length 22.83 for the first solution, 21.07 after 1 s, 20.57 after 10 s; [report](../experiments/reports/2026-12-03-X5-time-budget.md)). Final benchmark ([final benchmark](../benchmarks/results/2026-12-03-final-benchmark.md)): target reached on 998 to 999 of 1,000 random states; `rs-0747` needs more than 5 s and gets a valid 23-move answer. | Met for 99.8% or more of random states, not all |
+| P3 | Median solve time per state within a set budget. Budget (set in M6 from the final benchmark): at target 22, median at most 250 ms and p99 at most 3 s on random states, on the reference machine. Measured over 3 runs of 1,000 states: median 151.1 to 194.8 ms, p99 1,900 to 2,685 ms ([final benchmark](../benchmarks/results/2026-12-03-final-benchmark.md)). | Met (one machine) |
+| P4 | Table generation completes in a documented time on reference hardware; tables fit the memory budget decided in [docs/12](12-risks-and-open-questions.md). Measured: all ten tables built in 36.1 s once (i7-14700HX, CPython 3.15.0); 5.6 MB on disk (D2 baseline). Single measurement. | Met (single measurement) |
 
 Targets become firm only through an update to this document backed by an experiment report.
