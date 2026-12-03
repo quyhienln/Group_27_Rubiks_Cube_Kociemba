@@ -1,12 +1,12 @@
 # 08: Testing and Verification Strategy
 
-No tests exist yet. This document defines what will be tested, how, and in which milestone.
+This document defines what is tested, how, and in which milestone. Every table below is implemented (2026-12-03); the file implementing each section is listed under "Where".
 Development is test-driven ([CONTRIBUTING.md](../CONTRIBUTING.md#tests)): every test below is written first,
 observed failing, and then made to pass.
 
 ## Tooling (provisional)
 
-- Test runner: `pytest` (decided when M1 starts; recorded in an ADR if anything else is chosen).
+- Test runner: `pytest` ([ADR-0002](decisions/0002-python-tooling.md)); `pytest -m slow` runs the slow tier. The browser cube model is tested with `node --test` (ADR-0005).
 - Property-based testing: `hypothesis` or an equivalent seeded random generator.
 - All randomness is seeded; seeds are printed on failure so failures reproduce.
 
@@ -109,5 +109,19 @@ Each must raise the specific error for its constraint (docs/04):
 - A test that passes on its first run was never shown to fail and must be checked (temporarily
   break the code or the expectation) before it is trusted.
 - Never relax an assertion to make a test pass (CONTRIBUTING.md).
-- At M0, **no algorithm has been tested**. Only repository structure and documentation were
-  checked.
+- Tests that passed on their first run were checked by **mutation**: the code was changed
+  temporarily (for example a twist digit order reversed, an overestimating heuristic, a removed
+  replay check, a reversed CSS rotation) and the test was required to fail. One mutant survived
+  and was shown to be equivalent (Phase 2 goal-before-bound check; see the M5 report).
+
+## Where
+
+| Section | Files |
+|---|---|
+| 1, 2, 6 | `tests/unit/test_{validation,state,moves,facelets}.py`, `tests/property/test_cube_properties.py` |
+| Independent reference (docs/04 example 4) | `tests/reference/` (geometric sticker model) |
+| 3 | `tests/unit/test_{coordinates,move_tables}.py` |
+| 4 | `tests/unit/test_{pruning_tables,problem,heuristics}.py`, `tests/integration/test_search_on_cube.py` |
+| 5 | `tests/integration/test_{phase1,phase2,phase2_equivalence,solver,cli}.py` |
+| 7 | `tests/regression/test_regression_corpus.py` |
+| Visualization | `tests/integration/test_{serve,ui_fixtures}.py`, `visualization/frontend/tests/` |

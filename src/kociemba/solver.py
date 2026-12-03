@@ -110,5 +110,6 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
     return SolveResult(
         moves=best, text=format_moves(best), length=len(best), phase1_length=best_p1,
         phase2_length=len(best) - best_p1, candidates=candidates, nodes_phase1=nodes1.nodes,
-        nodes_phase2=nodes2[0], stop_reason=stop, proven_optimal=stop == "exhausted",
+        nodes_phase2=nodes2[0], stop_reason=stop,
+        proven_optimal=stop == "exhausted" or not best,  # an empty solution cannot be beaten
         table_seconds=getattr(tables, "seconds", 0.0), solve_seconds=time.perf_counter() - t0)
