@@ -24,6 +24,17 @@ ADR-0001 named JavaScript/Three.js as provisional.
    used only for rendering. It is tested with `node --test` against fixtures produced by the
    Python model, so the two cannot silently disagree.
 
+## Amendment (2026-12-03): one long-lived worker process
+
+Measured: each subprocess call spent about 110 ms starting Python and loading the tables, so
+every scramble click took about 130 ms and every solve paid the same overhead. The server now
+starts one `python -m kociemba worker` process and sends it the same validated argument lists,
+one JSON line per request; the worker runs the CLI's own `main()` and answers with its exit
+code and output. The boundary is unchanged: still a separate process, still CLI arguments in and
+CLI output out, still no import of `src/` from `visualization/`. Requests are serialized; a request
+that exceeds the timeout kills the worker and the next request starts a new one. Afterwards a
+scramble request took 1.3 ms at the server (median of 7).
+
 ## Consequences
 
 - The UI cannot weaken solver correctness: it only displays replay-verified output.

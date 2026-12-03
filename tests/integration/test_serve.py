@@ -89,6 +89,51 @@ def test_scramble_endpoint(server):
     assert len(body["facelets"]) == 54
 
 
+def test_worker_command_answers_one_json_line_per_request():
+    """`kociemba worker` runs the same main() as the CLI, one JSON request line at a time."""
+    import subprocess
+    import sys
+
+    from kociemba.__main__ import main
+
+    p = subprocess.Popen([sys.executable, "-m", "kociemba", "worker"], stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, text=True)
+    try:
+        p.stdin.write(json.dumps(["scramble", "--seed", "3", "--length", "8"]) + "\n")
+        p.stdin.write(json.dumps(["solve", "R Q"]) + "\n")
+        p.stdin.write("null\n")
+        p.stdin.flush()
+        ok, bad, null = (json.loads(p.stdout.readline()) for _ in range(3))
+    finally:
+        p.kill()
+    assert ok["code"] == 0 and ok["stdout"].split() == mv.format_moves(mv.random_moves(3, 8)).split()
+    assert bad["code"] == 2 and "Q" in bad["stderr"]
+    assert null["code"] == 2  # not a list of arguments
+    assert main(["scramble", "--seed", "3", "--length", "8"]) == 0  # same entry point
+
+
+def test_run_cli_reuses_one_worker_process():
+    s1, out1 = serve.run_cli(["scramble", "--seed", "1", "--length", "5"])
+    pid = serve.WORKER.pid
+    s2, out2 = serve.run_cli(["scramble", "--seed", "2", "--length", "5"])
+    assert (s1, s2) == (200, 200) and out1 != out2
+    assert pid is not None and serve.WORKER.pid == pid
+
+
+def test_worker_is_replaced_after_a_timeout():
+    w = serve.Worker()
+    try:
+        slow = ["solve", "--facelets", to_facelets(mv.random_state(7)), "--exhaustive", "--json"]
+        status, body = w.call(slow, timeout=0.5)
+        assert status == 504 and "did not answer" in body["error"]
+        first = w.pid
+        status, out = w.call(["scramble", "--seed", "1", "--length", "3"], timeout=60)
+        assert status == 200 and len(mv.parse(out)) == 3
+        assert w.pid not in (None, first)
+    finally:
+        w.close()
+
+
 def test_static_files_and_no_path_traversal(server):
     with urllib.request.urlopen(server + "/", timeout=10) as r:
         assert r.status == 200 and b"<html" in r.read().lower()

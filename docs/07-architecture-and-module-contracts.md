@@ -195,9 +195,12 @@ with one implementation. Plain modules and functions; small value types where us
 
 - **Commands:** `kociemba solve MOVES | --facelets S [--target N] [--time S] [--nodes N]
   [--exhaustive] [--json]`; `kociemba scramble [--seed N] [--length N] [--random-state]
-  [--facelets]`; `kociemba build-tables`. Also runnable as `python -m kociemba`.
+  [--facelets]`; `kociemba build-tables`; `kociemba worker`. Also runnable as `python -m kociemba`.
 - **Outputs:** human-readable report or, with `--json`, the `SolveResult` fields as JSON (this
   is the interface the visualization uses).
+- **`worker`:** loads the tables once, then reads one JSON list of CLI arguments per stdin line
+  and writes one line `{"code", "stdout", "stderr"}` per request, running the same `main()`. A
+  line that is not a list answers code 2. Used by `visualization/serve.py` (ADR-0005 amendment).
 - **Invariants:** exit code 0 on success, 2 on invalid input; the error message names the
   violated constraint code (V1–V5, F1–F3) or the bad move token and its position.
 

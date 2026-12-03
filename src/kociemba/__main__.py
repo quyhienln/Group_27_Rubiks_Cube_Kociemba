@@ -1,4 +1,4 @@
-"""Command line: `kociemba solve | scramble | build-tables` (also `python -m kociemba`).
+"""Command line: `kociemba solve | scramble | build-tables | worker` (also `python -m kociemba`).
 
 Exit codes: 0 success, 2 invalid input (illegal cube, bad move token, bad arguments).
 """
@@ -38,7 +38,36 @@ def _build_parser():
     c.add_argument("--facelets", action="store_true", help="print the scramble's facelet string")
 
     sub.add_parser("build-tables", help="build or verify the cached tables")
+    sub.add_parser("worker", help="answer JSON argument lists on stdin, one per line (used by the UI server)")
     return p
+
+
+def _cmd_worker():
+    """Keep the tables loaded and run main() once per stdin line, a JSON list of CLI arguments.
+
+    Each answer is one stdout line: {"code": exit code, "stdout": ..., "stderr": ...}. This saves
+    the process start and table load on every UI request; the arguments and output are exactly
+    those of the CLI (ADR-0005).
+    """
+    import contextlib
+    import io
+
+    from kociemba.solver import get_tables
+
+    get_tables()
+    reply = sys.stdout
+    for line in sys.stdin:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                argv = json.loads(line)
+                code = main(argv) if isinstance(argv, list) else 2  # main(None) would read sys.argv
+            except Exception as e:  # noqa: BLE001 - a bad request must not kill the worker
+                print(f"error: {e}", file=sys.stderr)
+                code = 1
+        reply.write(json.dumps({"code": code, "stdout": out.getvalue(), "stderr": err.getvalue()}) + "\n")
+        reply.flush()
+    return 0
 
 
 def _cmd_solve(args, parser):
@@ -88,6 +117,8 @@ def main(argv=None):
             return _cmd_solve(args, parser)
         if args.command == "scramble":
             return _cmd_scramble(args)
+        if args.command == "worker":
+            return _cmd_worker()
         return _cmd_build_tables()
     except SystemExit as e:  # argparse errors and --help
         return e.code if isinstance(e.code, int) else 2

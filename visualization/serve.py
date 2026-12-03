@@ -2,17 +2,19 @@
 
     python visualization/serve.py [--port 8000]
 
-Serves visualization/frontend/ and two JSON endpoints that run the solver CLI as a subprocess
-(`python -m kociemba ... --json`). It never imports the solver: the boundary is move text and
-facelet strings. Binds to 127.0.0.1 only; it is a local tool, not a web service.
+Serves visualization/frontend/ and two JSON endpoints that run solver CLI commands in one
+long-lived subprocess (`python -m kociemba worker`, which keeps the tables loaded). It never
+imports the solver: the boundary is CLI arguments, move text and facelet strings. Binds to 127.0.0.1 only; it is a local tool, not a web service.
 """
 import argparse
 import json
 import mimetypes
 import pathlib
+import queue
 import re
 import subprocess
 import sys
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -59,18 +61,71 @@ def solve_args(payload):
     return args + _number(payload, "target", 0, 30, int) + _number(payload, "time", 0.1, 30, float) + ["--json"]
 
 
+class Worker:
+    """One long-lived `python -m kociemba worker` process with the tables loaded.
+
+    Requests are serialized (one solve at a time; it is a local tool). A request that runs past its
+    timeout kills the process; the next request starts a fresh one.
+    """
+
+    def __init__(self):
+        self._proc = None
+        self._replies = None
+        self._lock = threading.Lock()
+
+    @property
+    def pid(self):
+        return self._proc.pid if self._proc else None
+
+    def _start(self):
+        self._proc = subprocess.Popen([sys.executable, "-m", "kociemba", "worker"], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, text=True)
+        self._replies = queue.Queue()
+        threading.Thread(target=self._read, args=(self._proc.stdout, self._replies), daemon=True).start()
+
+    @staticmethod
+    def _read(stream, replies):
+        for line in stream:
+            replies.put(line)
+        replies.put(None)  # the process exited
+
+    def close(self):
+        if self._proc:
+            self._proc.kill()
+            self._proc.wait()
+            self._proc = None
+
+    def call(self, args, timeout=SOLVE_TIMEOUT):
+        """Run one CLI command; returns (http_status, body) like run_cli."""
+        with self._lock:
+            if self._proc is None or self._proc.poll() is not None:
+                self._start()
+            try:
+                self._proc.stdin.write(json.dumps(args) + "\n")
+                self._proc.stdin.flush()
+                line = self._replies.get(timeout=timeout)
+            except queue.Empty:
+                self.close()
+                return 504, {"error": f"the solver did not answer within {timeout:g} s"}
+            except OSError:
+                line = None
+            if line is None:
+                self.close()
+                return 500, {"error": "the solver process stopped unexpectedly"}
+        r = json.loads(line)
+        if r["code"] == 2:
+            return 400, {"error": r["stderr"].strip().removeprefix("error: ") or "invalid input"}
+        if r["code"] != 0:
+            return 500, {"error": "the solver failed: " + r["stderr"].strip()[-500:]}
+        return 200, r["stdout"]
+
+
+WORKER = Worker()
+
+
 def run_cli(args):
-    """Run the solver CLI; returns (http_status, json_body)."""
-    try:
-        r = subprocess.run([sys.executable, "-m", "kociemba", *args], capture_output=True,
-                           text=True, timeout=SOLVE_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return 504, {"error": f"the solver did not answer within {SOLVE_TIMEOUT} s"}
-    if r.returncode == 2:
-        return 400, {"error": r.stderr.strip().removeprefix("error: ") or "invalid input"}
-    if r.returncode != 0:
-        return 500, {"error": "the solver failed: " + r.stderr.strip()[-500:]}
-    return 200, r.stdout
+    """Run a solver CLI command in the shared worker; returns (http_status, json_body)."""
+    return WORKER.call(args)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,11 +191,14 @@ def main():
     p = argparse.ArgumentParser(description="Serve the cube playback UI on 127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     httpd = make_server(p.parse_args().port)
+    WORKER.call(["scramble", "--length", "0"])  # start the worker and load the tables up front
     print(f"Open http://127.0.0.1:{httpd.server_address[1]}/  (Ctrl+C to stop)")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        WORKER.close()
 
 
 if __name__ == "__main__":
