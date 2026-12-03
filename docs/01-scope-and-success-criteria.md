@@ -52,7 +52,7 @@ generation time.
 | ID | Target | Status |
 |---|---|---|
 | P1 | 100% of benchmark states solved and replay-verified. | Provisional |
-| P2 | A documented, configurable cap on solution length; the solver keeps searching Phase 1 candidates until the cap is met or a time limit expires. Implemented (`--target`, `--time`, `--nodes`). Provisional default: target 22 HTM, 5 s; the M4 baseline reached 22 on 100/100 random states ([benchmarks/results/2026-12-03-m4-baseline.md](../benchmarks/results/2026-12-03-m4-baseline.md)). Final default from X5 (M5). | Provisional, measured |
+| P2 | A documented, configurable cap on solution length; the solver keeps searching Phase 1 candidates until the cap is met or a time limit expires. Implemented (`--target`, `--time`, `--nodes`). Provisional default: target 22 HTM, 5 s; the M4 baseline reached 22 on 100/100 random states ([benchmarks/results/2026-12-03-m4-baseline.md](../benchmarks/results/2026-12-03-m4-baseline.md)). Confirmed by X5 (mean length 22.83 for the first solution, 21.07 after 1 s, 20.57 after 10 s; [report](../experiments/reports/2026-12-03-X5-time-budget.md)). | Met (default target 22, 5 s) |
 | P3 | Median solve time per state within a budget to be set after the first M4 measurements. First measurement (target 22, single run, not protocol-complete): median 393.9 ms, p99 3,284 ms. Budget set in M6. | Provisional, measured |
 | P4 | Table generation completes in a documented time on reference hardware; tables fit the memory budget decided in [docs/12](12-risks-and-open-questions.md). | Provisional |
 

@@ -168,8 +168,11 @@ with one implementation. Plain modules and functions; small value types where us
 - **Inputs:** cube state in G1, tables, maximum length.
 - **Outputs:** move list or none (if no solution within the bound).
 - **Invariants:** uses only the 10 Phase 2 moves; optimal within G1 for the bound; rejects
-  non-G1 input.
-- **Depends on:** `src/search/ida_star.py`, tables, `coordinates.py`.
+  non-G1 input; returns exactly what the generic IDA\* returns on the same coordinate problem
+  (tested in `tests/integration/test_phase2_equivalence.py`).
+- **Depends on:** tables, `coordinates.py`. Since M5 it is a specialized IDA\* rather than a
+  call into `src/search/ida_star.py`, measured 2.7 times faster on the full solver
+  (experiments/reports/2026-12-03-M5-phase2-specialization.md).
 
 ### `src/kociemba/solver.py`
 

@@ -27,13 +27,13 @@ milestone indicated.
 
 | ID | Question | Options | Decide by |
 |---|---|---|---|
-| D1 | **Python only, or targeted C++ optimization?** | Pure Python; Python + C++ extension for hot loops; other acceleration (e.g. compiled Python subsets) | After M4 baseline measurements (M5) |
+| D1 | **Python only, or targeted C++ optimization?** | **Decided 2026-12-03:** pure Python for now. A specialized Phase 2 search gave a measured 2.72× median speedup ([M5 report](../experiments/reports/2026-12-03-M5-phase2-specialization.md)); C++ would need an ADR and before/after evidence | After M4 baseline measurements (M5) |
 | D2 | **Exact table design and memory budget** | Baseline projected tables (≈ 1 M entries each); symmetry-reduced larger Phase 1 table; packing level | M3 (baseline), M5 (upgrades) |
 | D3 | **Initial benchmark corpus** | **Decided 2026-12-03:** `random-state` 1,000 states and `shallow-d1..8` 100 each, base seed 20261203 (`benchmarks/datasets.py`, version 1); runs may use a documented prefix (e.g. first 100); no external corpus yet | Start of M4 |
 | D4 | **UI scope** | None; minimal playback; interactive solving with facelet input | Before M7 |
 | D5 | **Public release and licensing** | Stay private; publish with a chosen open-source license; publish documentation only | Before any public release |
 | D6 | **Python version and tooling** (manifest format, test runner, formatter, type checker) | **Decided 2026-12-03:** [ADR-0002](decisions/0002-python-tooling.md) | Start of M1 (ADR) |
-| D7 | **Default target length and time budget** for the solver | | After M4 measurements |
+| D7 | **Default target length and time budget** for the solver | **Decided 2026-12-03:** target 22, time 5 s ([X5 report](../experiments/reports/2026-12-03-X5-time-budget.md)) | After M4 measurements |
 | D8 | **Facelet input** priority (M1 vs later) | **Decided 2026-12-03:** in M1, [ADR-0003](decisions/0003-facelet-convention.md) | During M1 |
 
 ## Questions to re-check against primary sources (before M3)
