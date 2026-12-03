@@ -1,39 +1,41 @@
 // UI controller. Talks to the solver only through serve.py's JSON API (ADR-0005).
 import {
-  FACES, NORMALS, SLOTS, SOLVED, applyMove, applySequence, cssTurn, invertToken, parse,
+  FACES, NORMALS, SLOTS, SOLVED, applySequence, cssTurn, parse,
 } from "./cube.mjs";
+import { createPlayer } from "./player.mjs";
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 const state = {
-  start: SOLVED,       // the cube the solution starts from
-  moves: [],           // solution tokens
-  phase1: 0,           // number of phase 1 moves in `moves`
-  cursor: 0,           // moves already applied
-  playing: false,
-  busy: false,         // a turn animation is running
+  phase1: 0,           // number of phase 1 moves in the solution
+  solveTicket: 0,      // bumped whenever the cube changes, so a late solve answer is dropped
   view: { x: -28, y: -36 },
   paint: "U",
 };
 
-const current = () => state.moves.slice(0, state.cursor).reduce(applyMove, state.start);
+const player = createPlayer({ animate: turn, show: paint, render: renderTape });
+const current = () => player.facelets();
 
 // --- 3D cube -------------------------------------------------------------------------------
 
 const FACE_ROT = { U: "rotateX(90deg)", D: "rotateX(-90deg)", R: "rotateY(90deg)",
   L: "rotateY(-90deg)", F: "", B: "rotateY(180deg)" };
 const stickers = [];
+let base = [];  // each sticker's resting transform, recomputed by layout()
 
 function cubieSize() {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s"));
 }
 
-function baseTransform(i) {
+function baseTransform(i, s) {
   const { face, pos, normal } = SLOTS[i];
-  const s = cubieSize();
   const c = pos.map((p, k) => (p + normal[k] / 2) * s);
   return `translate3d(${c[0]}px, ${-c[1]}px, ${c[2]}px) ${FACE_ROT[face]}`;
+}
+
+function rest() {  // put every sticker back in place, cancelling any turn in progress
+  stickers.forEach((el, i) => { el.style.transition = "none"; el.style.transform = base[i]; });
 }
 
 function buildScene() {
@@ -62,7 +64,8 @@ function layout() {
     const d = 1.5 * s - 1;
     el.style.transform = `translate3d(${n[0] * d}px, ${-n[1] * d}px, ${n[2] * d}px) ${FACE_ROT[el.dataset.face]}`;
   });
-  stickers.forEach((el, i) => { el.style.transform = baseTransform(i); });
+  base = SLOTS.map((_, i) => baseTransform(i, s));
+  rest();
   orient();
 }
 
@@ -78,74 +81,38 @@ function duration() {
   return reducedMotion.matches ? 0 : 1000 / Number($("speed").value);
 }
 
-// Animate one turn, then recolor. Resolves when the sticker colors show the new state.
-function turn(token, before) {
-  const after = applyMove(before, token);
-  const ms = duration() * 0.85;
-  if (ms === 0) { paint(after); return Promise.resolve(); }
+// Animate one turn of the stickers showing `before`; the player then shows the new colors.
+// A backlog of queued turns (fast clicking) plays quickly so the cube catches up.
+const CATCH_UP_MS = 110;
+function turn(token, before, backlog) {
+  const d = backlog > 0 ? Math.min(duration(), CATCH_UP_MS) : duration();
+  if (d === 0) return Promise.resolve();
+  const ms = d * 0.85;
   const { axis, degrees, inLayer } = cssTurn(token);
-  const layer = stickers.filter((_, i) => inLayer(i));
+  const layer = [];
+  stickers.forEach((el, i) => { if (inLayer(i)) layer.push([el, base[i]]); });
   const ax = axis.join(", ");
-  layer.forEach((el) => {
-    el.style.transition = "none";
-    el.style.transform = `rotate3d(${ax}, 0deg) ${baseTransform(stickers.indexOf(el))}`;
-  });
+  paint(before);
+  for (const [el, b] of layer) { el.style.transition = "none"; el.style.transform = `rotate3d(${ax}, 0deg) ${b}`; }
   void $("scene").offsetWidth;  // commit the start frame before transitioning
-  return new Promise((resolve) => {
-    layer.forEach((el) => {
-      el.style.transition = `transform ${ms}ms cubic-bezier(.45,.05,.3,1)`;
-      el.style.transform = `rotate3d(${ax}, ${degrees}deg) ${baseTransform(stickers.indexOf(el))}`;
-    });
-    setTimeout(() => {
-      layer.forEach((el) => {
-        el.style.transition = "none";
-        el.style.transform = baseTransform(stickers.indexOf(el));
-      });
-      paint(after);
-      resolve();
-    }, ms + 20);
-  });
+  for (const [el, b] of layer) {
+    el.style.transition = `transform ${ms}ms cubic-bezier(.45,.05,.3,1)`;
+    el.style.transform = `rotate3d(${ax}, ${degrees}deg) ${b}`;
+  }
+  return new Promise((resolve) => setTimeout(() => {
+    for (const [el, b] of layer) { el.style.transition = "none"; el.style.transform = b; }
+    resolve();
+  }, d));  // the last 15% is a pause between turns
 }
 
 // --- playback ------------------------------------------------------------------------------
 
-async function step(dir) {
-  if (state.busy) return;
-  if (dir > 0 && state.cursor >= state.moves.length) return;
-  if (dir < 0 && state.cursor <= 0) return;
-  state.busy = true;
-  const before = current();
-  const token = dir > 0 ? state.moves[state.cursor] : invertToken(state.moves[state.cursor - 1]);
-  state.cursor += dir;
-  renderTape();
-  await turn(token, before);
-  state.busy = false;
-}
-
-function jump(to) {
-  if (state.busy) return;
-  state.cursor = Math.max(0, Math.min(state.moves.length, to));
-  paint(current());
-  renderTape();
-}
-
-async function play() {
-  if (state.playing) { state.playing = false; renderTape(); return; }
-  if (state.cursor >= state.moves.length) jump(0);
-  state.playing = true;
-  renderTape();
-  while (state.playing && state.cursor < state.moves.length) {
-    await step(1);
-    await new Promise((r) => setTimeout(r, duration() * 0.15));
-  }
-  state.playing = false;
-  renderTape();
-}
-
 function renderTape() {
   const tape = $("tape");
+  const moves = player.moves;
+  const cursor = player.cursor;
   tape.replaceChildren();
-  state.moves.forEach((m, i) => {
+  moves.forEach((m, i) => {
     if (i === state.phase1 && i > 0) {
       const brk = document.createElement("li");
       brk.className = "phase-break";
@@ -157,29 +124,26 @@ function renderTape() {
     b.type = "button";
     b.textContent = m;
     b.dataset.c = m[0];
-    b.className = i < state.cursor ? "done" : i === state.cursor ? "next" : "";
+    b.className = i < cursor ? "done" : i === cursor ? "next" : "";
     b.setAttribute("aria-label", `Move ${i + 1}: ${m}. Jump to the cube before this move.`);
-    if (i === state.cursor) b.setAttribute("aria-current", "step");
-    b.addEventListener("click", () => jump(i));
+    if (i === cursor) b.setAttribute("aria-current", "step");
+    b.addEventListener("click", () => player.jump(i));
     li.append(b);
     tape.append(li);
   });
-  const n = state.moves.length;
-  $("counter").textContent = n ? `move ${state.cursor} of ${n}` : "no solution yet";
-  $("play").textContent = state.playing ? "Pause" : state.cursor >= n && n ? "Replay" : "Play";
-  for (const id of ["to-start", "step-back"]) $(id).disabled = !n || state.cursor === 0;
-  for (const id of ["to-end", "step-fwd", "play"]) $(id).disabled = !n || (id !== "play" && state.cursor >= n);
+  const n = moves.length;
+  $("counter").textContent = n ? `move ${cursor} of ${n}` : "no solution yet";
+  $("play").textContent = player.playing ? "Pause" : cursor >= n && n ? "Replay" : "Play";
+  for (const id of ["to-start", "step-back"]) $(id).disabled = !n || cursor === 0;
+  for (const id of ["to-end", "step-fwd", "play"]) $(id).disabled = !n || (id !== "play" && cursor >= n);
 }
 
 function setCube(facelets) {
-  state.playing = false;
-  state.start = facelets;
-  state.moves = [];
+  state.solveTicket++;
   state.phase1 = 0;
-  state.cursor = 0;
   $("report").hidden = true;
-  paint(facelets);
-  renderTape();
+  rest();
+  player.load(facelets, []);
 }
 
 // --- solver API ----------------------------------------------------------------------------
@@ -200,26 +164,31 @@ async function api(path, options) {
 
 async function solve() {
   const facelets = current();
+  const ticket = ++state.solveTicket;
   $("solve").disabled = true;
+  const t0 = performance.now();
   status("Solving…");
+  const clock = setInterval(() => {
+    if (ticket === state.solveTicket) status(`Solving… ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  }, 100);
   try {
     const r = await api("/api/solve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ facelets, target: Number($("target").value), time: Number($("time").value) }),
     });
+    if (ticket !== state.solveTicket) return;  // the cube changed while the solver worked
     const check = applySequence(facelets, r.text);  // replay in the browser model too
     if (check !== SOLVED) throw new Error("The returned moves do not solve this cube. Please report this.");
-    state.start = facelets;
-    state.moves = parse(r.text);
     state.phase1 = r.phase1_length;
-    state.cursor = 0;
+    rest();
+    player.load(facelets, parse(r.text));
     showReport(r);
-    renderTape();
-    status(r.length ? `Solved in ${r.length} moves. Press Play to watch it.` : "This cube is already solved.");
+    status(r.length ? `Solved in ${r.length} moves. Press Play or Space to watch it.` : "This cube is already solved.");
   } catch (e) {
-    status(e.message);
+    if (ticket === state.solveTicket) status(e.message);
   } finally {
+    clearInterval(clock);
     $("solve").disabled = false;
   }
 }
@@ -309,13 +278,25 @@ function wire() {
   });
   $("reset").addEventListener("click", () => { $("scramble-input").value = ""; setCube(SOLVED); status(""); });
   $("solve").addEventListener("click", solve);
-  $("play").addEventListener("click", play);
-  $("step-fwd").addEventListener("click", () => step(1));
-  $("step-back").addEventListener("click", () => step(-1));
-  $("to-start").addEventListener("click", () => jump(0));
-  $("to-end").addEventListener("click", () => jump(state.moves.length));
+  $("play").addEventListener("click", () => player.play());
+  $("step-fwd").addEventListener("click", () => player.step(1));
+  $("step-back").addEventListener("click", () => player.step(-1));
+  $("to-start").addEventListener("click", () => player.jump(0));
+  $("to-end").addEventListener("click", () => player.jump(player.moves.length));
   $("speed").addEventListener("input", (e) => {
     e.target.setAttribute("aria-valuetext", `${e.target.value} moves per second`);
+    $("speed-out").textContent = `${e.target.value}/s`;
+  });
+
+  // playback keys, except where the key already means something (text fields, the 3D view)
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, summary, #viewport")) return;
+    if (e.key === " " && e.target.tagName === "BUTTON") return;  // Space presses the button
+    const act = {
+      " ": () => player.play(), ArrowRight: () => player.step(1), ArrowLeft: () => player.step(-1),
+      Home: () => player.jump(0), End: () => player.jump(player.moves.length),
+    }[e.key];
+    if (act && player.moves.length) { e.preventDefault(); act(); }
   });
   $("load-net").addEventListener("click", () => {
     const counts = FACES.split("").map((f) => net.filter((c) => c === f).length);
@@ -340,6 +321,7 @@ function wire() {
     orient();
   });
   vp.addEventListener("pointerup", () => { drag = null; });
+  vp.addEventListener("pointercancel", () => { drag = null; });
   vp.addEventListener("keydown", (e) => {
     const d = { ArrowLeft: [0, -10], ArrowRight: [0, 10], ArrowUp: [10, 0], ArrowDown: [-10, 0] }[e.key];
     if (!d) return;

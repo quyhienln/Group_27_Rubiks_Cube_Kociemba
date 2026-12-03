@@ -25,14 +25,17 @@ first solution, default 5), `--nodes N`, `--json`. Every printed solution has be
 the input and checked solved. Exit code 2 means invalid input; the message names the violated
 constraint (V1–V5, F1–F3, docs/04) or the bad move token.
 
-**Playback UI:** `python visualization/serve.py`, then open <http://127.0.0.1:8000/>.
+**Playback UI:** `python visualization/serve.py`, then open <http://127.0.0.1:8000/>. Scramble,
+solve, and watch the solution; keys: Space play or pause, ← → step, Home / End jump. The server
+keeps one solver process with the tables loaded, so requests answer in milliseconds plus the
+solve itself.
 
 **Tests:**
 
 ```text
 pytest                                   fast tiers (about 1 minute)
 pytest -m slow                           table regeneration, parity, large regression corpus
-node --test visualization/frontend/tests/*.test.mjs   browser cube model
+node --test visualization/frontend/tests/*.test.mjs   browser cube model and playback
 ```
 
 **Benchmarks and experiments:** `python -m benchmarks.run_benchmark random-state --limit 100
@@ -134,7 +137,7 @@ data/generated/       table cache, ignored by Git, rebuilt and checksum-verified
 | M4 | Kociemba Phase 2 and integrated solver | Complete |
 | M5 | Optimization and Research | Complete (see PROJECT_STATUS for deferred items) |
 | M6 | Verification and Benchmarking | Complete (single-machine; independent re-run pending) |
-| M7 | Visualization and Final Presentation (optional UI) | Complete (not yet checked in a real browser) |
+| M7 | Visualization and Final Presentation (optional UI) | Complete (checked in headless Edge) |
 
 Full milestone definitions and exit criteria:
 [docs/10-roadmap-and-milestones.md](docs/10-roadmap-and-milestones.md).

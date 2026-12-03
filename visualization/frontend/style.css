@@ -134,6 +134,20 @@ h2 {
   font-size: 0.9rem;
 }
 
+kbd {
+  padding: 0 0.3em;
+  font: inherit;
+  font-size: 0.85em;
+  border: 1px solid var(--graphite);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: white;
+}
+
+#speed-out { min-width: 2.2em; color: var(--ink); }
+
+@media (hover: none) { .hint .keys { display: none; } }  /* touch screens have no keyboard */
+
 /* --- move tape: the one loud element ------------------------------------------------------ */
 
 .tape-head {
