@@ -63,6 +63,27 @@ def invert(seq):
     return [inverse_move(m) for m in reversed(seq)]
 
 
+def simplify(seq):
+    """Merge and cancel moves on the same axis (U/D, R/L, F/B), which commute, until nothing
+    changes. The result is state-equivalent, never longer, with no same-face repeat and opposite
+    faces in U-before-D, R-before-L, F-before-B order."""
+    seq = list(seq)
+    while True:
+        out, i = [], 0
+        while i < len(seq):
+            axis = (seq[i] // 3) % 3
+            turns = [0] * 6  # quarter turns accumulated per face of this run
+            while i < len(seq) and (seq[i] // 3) % 3 == axis:
+                turns[seq[i] // 3] += seq[i] % 3 + 1
+                i += 1
+            for face in (axis, axis + 3):
+                if turns[face] % 4:
+                    out.append(3 * face + turns[face] % 4 - 1)
+        if out == seq:
+            return out
+        seq = out
+
+
 def random_moves(seed, n):
     """n uniformly random moves, excluding immediate same-face repeats."""
     rng, out = random.Random(seed), []

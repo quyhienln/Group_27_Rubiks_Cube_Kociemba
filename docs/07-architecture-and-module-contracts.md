@@ -175,14 +175,28 @@ with one implementation. Plain modules and functions; small value types where us
 
 - **Purpose:** public entry point; validates input, runs the candidate loop (docs/05 §4), returns
   the best solution.
-- **Inputs:** cube state (later also facelet string or scramble text); target length; time budget.
-- **Outputs:** solution moves in canonical text, length (HTM), and a report: Phase 1/Phase 2
-  split, candidates examined, nodes expanded, whether the target was met or which limit stopped
-  the search, table load time vs solve time.
+- **Inputs:** a cube state (facelet strings and scramble text are converted by the CLI); optional
+  target length, time budget, node budget. Limits bind only once a first valid solution exists,
+  so a valid answer (at most 12 + 18 moves) is always returned. No target and no limits means
+  "run to exhaustion".
+- **Outputs:** `SolveResult`: moves, canonical text, length (HTM), Phase 1/Phase 2 split,
+  candidates examined, nodes per phase, `stop_reason` (target, time, nodes, exhausted),
+  `proven_optimal`, table load seconds, solve seconds.
 - **Invariants:** rejects illegal states before searching; every returned solution is replayed
-  on the input and confirmed solved before returning (a failed replay is a bug and raises);
-  never claims optimality unless the exhaustive condition of docs/05 holds.
+  on the input and confirmed solved before returning (a failed replay is a bug and raises
+  `SolverError`); returned moves are simplified at the phase junction (no same-face repeats);
+  `proven_optimal` is True only when the candidate loop ran to exhaustion (docs/05 §4).
 - **Depends on:** everything above. Never on `visualization/`.
+
+### `src/kociemba/__main__.py` (command line)
+
+- **Commands:** `kociemba solve MOVES | --facelets S [--target N] [--time S] [--nodes N]
+  [--exhaustive] [--json]`; `kociemba scramble [--seed N] [--length N] [--random-state]
+  [--facelets]`; `kociemba build-tables`. Also runnable as `python -m kociemba`.
+- **Outputs:** human-readable report or, with `--json`, the `SolveResult` fields as JSON (this
+  is the interface the visualization uses).
+- **Invariants:** exit code 0 on success, 2 on invalid input; the error message names the
+  violated constraint code (V1–V5, F1–F3) or the bad move token and its position.
 
 ## Data flow (integrated solver)
 

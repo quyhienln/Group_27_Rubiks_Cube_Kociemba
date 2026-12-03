@@ -13,7 +13,7 @@
 | M1 Cube Mathematical Model | Complete (2026-12-03): 123 tests pass, incl. geometric cross-check |
 | M2 Foundational Search | Complete (2026-12-03): BFS, IDDFS, A*, IDA*, datasets, X1 and X2 reports |
 | M3 Kociemba Phase 1 | Complete (2026-12-03): coordinates, move and pruning tables (incl. Phase 2 tables), Phase 1 search |
-| M4 Kociemba Phase 2 and integrated solver | Not started |
+| M4 Kociemba Phase 2 and integrated solver | Complete (2026-12-03): Phase 2, solver, CLI, benchmark runner; 100/100 random states replay-verified |
 | M5 Optimization and Research | Not started |
 | M6 Verification and Benchmarking | Not started |
 | M7 Visualization and Final Presentation | Not started (optional UI) |

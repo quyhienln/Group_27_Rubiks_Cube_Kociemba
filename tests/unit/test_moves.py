@@ -1,5 +1,7 @@
 """docs/08 section 1 (move correctness), docs/04 reference examples 1-2, parse errors (section 6)."""
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from cube import moves as mv
 from cube.state import SOLVED, CubeState
@@ -91,6 +93,24 @@ def test_parse_rejects_unknown_tokens_with_position(bad, token, index):
 
 def test_invert_sequence():
     assert mv.format_moves(mv.invert(mv.parse("R U F2"))) == "F2 U' R'"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("R R2", "R'"), ("R R'", ""), ("R2 R2", ""), ("R' R'", "R2"), ("R R R R", ""),
+    ("R L R'", "L"), ("L R2 L'", "R2"), ("D U", "U D"), ("U D U'", "D"),
+    ("U R R' U", "U2"), ("F R F'", "F R F'"), ("R U R' U'", "R U R' U'"), ("", ""),
+])
+def test_simplify_known_cases(text, expected):
+    assert mv.format_moves(mv.simplify(mv.parse(text))) == expected
+
+
+@given(st.lists(st.integers(0, 17), max_size=40))
+def test_simplify_preserves_the_state_and_is_canonical(seq):
+    out = mv.simplify(seq)
+    assert mv.apply_sequence(SOLVED, out) == mv.apply_sequence(SOLVED, seq)
+    assert len(out) <= len(seq) and mv.simplify(out) == out  # never longer, idempotent
+    for a, b in zip(out, out[1:]):  # no same-face repeat, opposite faces only in U-D, R-L, F-B order
+        assert a // 3 != b // 3 and not (a // 3 - b // 3 == 3)
 
 
 def test_random_moves_deterministic_and_no_same_face_repeat():
