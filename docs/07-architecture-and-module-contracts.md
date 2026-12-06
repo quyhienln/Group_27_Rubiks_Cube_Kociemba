@@ -1,8 +1,8 @@
 # 07: Architecture and Module Contracts
 
-All filenames below are **proposed future modules**. None exist yet. They are specified here,
-not as empty source files, so that interfaces are agreed before code is written. Contracts list
-inputs, outputs, invariants, and dependencies; function bodies are deliberately absent.
+Each module below exists in `src/` or `visualization/` as named. Each entry is its contract:
+purpose, inputs, outputs, invariants, and dependencies. Function bodies are deliberately absent;
+read the source for them.
 
 ## Layering
 
@@ -36,6 +36,7 @@ with one implementation. Plain modules and functions; small value types where us
 | `tests/property/` | Property-based tests of invariants (random states and sequences). |
 | `tests/integration/` | End-to-end solver tests with replay verification. |
 | `tests/regression/` | Fixed states that once failed or are reference cases. |
+| `tests/reference/` | Independent models that cross-check the cube model (`geometric_cube.py`, docs/04 example 4). |
 | `benchmarks/datasets/` | Versioned, deterministic benchmark inputs (small, human-curated, committed). |
 | `benchmarks/results/` | Summarized results that a report cites (raw output is not committed). |
 | `experiments/reports/` | Hypothesis-driven experiment reports. |
@@ -82,6 +83,20 @@ with one implementation. Plain modules and functions; small value types where us
 - **Invariants:** `from_facelets(to_facelets(s)) = s` for every legal s; F1-F3 are checked before
   conversion and V1-V5 after it (F4), each raising `InvalidCubeError` with its code.
 - **Depends on:** `state.py`, `validation.py`.
+
+### `src/cube/problem.py`
+
+- **Purpose:** the cube as a search problem (docs/06): successor moves, redundancy-pruning rules,
+  and a baseline heuristic.
+- **Inputs:** a cube state; for pruning, the previous move index (or none) and the candidate move
+  index.
+- **Outputs:** `successors(state)` yields `(move index, next state)` for all 18 moves;
+  `PRUNE_RULES` maps a rule name to a predicate; `misplaced_heuristic(state)` returns an integer.
+- **Invariants:** `misplaced_heuristic` is admissible and consistent (one move changes at most 4
+  corners and 4 edges). `same-face+opposite-order` allows opposite faces only in the order U then
+  D, R then L, F then B.
+- **Depends on:** `cube/moves.py`. Imports nothing from `src/search`; search code receives these
+  functions as arguments.
 
 ### `src/search/ida_star.py`
 

@@ -160,13 +160,14 @@ Full milestone definitions and exit criteria:
 | [11 Team workflow](docs/11-team-workflow.md) | Four-contributor collaboration model |
 | [12 Risks and open questions](docs/12-risks-and-open-questions.md) | Risk register, open decisions |
 | [13 References](docs/13-references.md) | Primary and educational sources |
+| [14 Change impact](docs/14-change-impact.md) | What else a change touches, and which tests catch it |
 
 ## How to begin contributing
 
 1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Read [PROJECT_STATUS.md](PROJECT_STATUS.md).
 3. Read docs 02–04 before writing any cube code; the conventions there are binding.
-4. Start M1 on a feature branch as described in the roadmap.
+4. Before editing a shared interface, check [docs/14](docs/14-change-impact.md) for what else it reaches.
 
 ## License
 
