@@ -73,4 +73,4 @@ def test_builder_disagreeing_with_recorded_checksum_raises(tmp_path):
 @given(st.just(None))
 def test_full_regeneration_matches_recorded_checksums(tmp_path_factory, _):
     from kociemba.tables import load_tables
-    load_tables(tmp_path_factory.mktemp("regen"))  # raises ChecksumError on any mismatch
+    load_tables(tmp_path_factory.mktemp("regen"))

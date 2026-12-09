@@ -1,10 +1,3 @@
-// Facelet model for rendering only (ADR-0005). It knows nothing of the solver: moves are derived
-// from geometry, exactly like tests/reference/geometric_cube.py, and are checked against fixtures
-// produced by the Python cube model.
-//
-// Model axes: x points to R, y to U, z to F. A sticker slot is a cubie position (components in
-// -1..1) and an outward normal. Facelet order and numbering follow docs/04 (U R F D L B, rows).
-
 export const FACES = "URFDLB";
 export const NORMALS = {
   U: [0, 1, 0], R: [1, 0, 0], F: [0, 0, 1], D: [0, -1, 0], L: [-1, 0, 0], B: [0, 0, -1],
@@ -29,7 +22,6 @@ export const SLOTS = [...FACES].flatMap((face) =>
 );
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-// Clockwise quarter turn seen from outside the face: -90 degrees about the outward normal n.
 function rot(n, v) {
   const d = dot(n, v);
   const cross = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
@@ -38,7 +30,6 @@ function rot(n, v) {
 const slotKey = (p, n) => `${p}|${n}`;
 const SLOT_INDEX = new Map(SLOTS.map((s, i) => [slotKey(s.pos, s.normal), i]));
 
-// PERM[face][i] = the slot that sticker i moves to under one clockwise quarter turn.
 const PERM = Object.fromEntries([...FACES].map((face) => {
   const n = NORMALS[face];
   return [face, SLOTS.map(({ pos, normal }, i) =>
@@ -80,8 +71,6 @@ export function invert(text) {
 
 export const isSolved = (f) => [0, 1, 2, 3, 4, 5].every((k) => /^(.)\1{8}$/.test(f.slice(9 * k, 9 * k + 9)));
 
-// Animation of a turn in CSS axes (x right, y down, z toward the viewer). CSS rotate3d with a
-// positive angle turns clockwise when seen from the tip of the axis, i.e. from outside the face.
 export function cssTurn(token) {
   const n = NORMALS[token[0]];
   const q = QUARTERS[token.slice(1)];

@@ -13,8 +13,8 @@ from kociemba.phase2 import phase2_solve
 from kociemba.tables import load_tables
 from search.ida_star import SearchResult
 
-MAX_PHASE1 = 12   # docs/05: every state reaches G1 within 12 moves
-MAX_PHASE2 = 18   # docs/05: every G1 state is solved within 18 G1 moves
+MAX_PHASE1 = 12
+MAX_PHASE2 = 18
 
 _tables = None
 
@@ -27,15 +27,15 @@ class SolverError(RuntimeError):
 class SolveResult:
     moves: list
     text: str
-    length: int                 # HTM
+    length: int
     phase1_length: int
     phase2_length: int
-    candidates: int             # Phase 1 solutions passed to Phase 2
+    candidates: int
     nodes_phase1: int
     nodes_phase2: int
-    stop_reason: str            # target | time | nodes | exhausted
+    stop_reason: str
     proven_optimal: bool
-    table_seconds: float        # table build/load time, reported apart from solve time
+    table_seconds: float
     solve_seconds: float
 
     def as_dict(self):
@@ -57,7 +57,7 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
         first solution (at most 12 + 18 moves) is always completed so a valid answer is returned.
     With no target and no limits the search runs to exhaustion and the result is optimal.
     """
-    state.validate()  # reject illegal cubes before touching any table
+    state.validate()
     if tables is None:
         tables = get_tables()
     t0 = time.perf_counter()
@@ -66,7 +66,7 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
     best, best_p1, candidates = None, 0, 0
     nodes1, nodes2 = SearchResult(), [0]
 
-    def should_stop():  # limits only bind once a valid solution is in hand
+    def should_stop():
         if best is None:
             return None
         if deadline is not None and time.perf_counter() >= deadline:
@@ -75,7 +75,6 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
             return "nodes"
         return None
 
-    # Only candidates shorter than the best solution can improve it, so the depth limit shrinks.
     def depth_limit():
         return MAX_PHASE1 if best is None else len(best) - 1
 
@@ -90,8 +89,6 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
         p2 = phase2_solve(apply_sequence(state, p1), tables, bound, s2, should_stop)
         nodes2[0] += s2.nodes
         if p2 is not None:
-            # Merging at the junction (e.g. Phase 1 ends in R, Phase 2 starts with R2) never
-            # shortens below d1, because quarter turns cannot cancel against half turns.
             best, best_p1 = simplify(p1 + p2), d1
             if target_length is not None and len(best) <= target_length:
                 stop = "target"
@@ -100,7 +97,7 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
         if stop != "exhausted":
             break
     else:
-        if nodes1.stop_reason in ("time", "nodes"):  # Phase 1 itself was interrupted
+        if nodes1.stop_reason in ("time", "nodes"):
             stop = nodes1.stop_reason
 
     if best is None:
@@ -111,5 +108,5 @@ def solve(state, tables=None, target_length=None, time_budget=None, node_budget=
         moves=best, text=format_moves(best), length=len(best), phase1_length=best_p1,
         phase2_length=len(best) - best_p1, candidates=candidates, nodes_phase1=nodes1.nodes,
         nodes_phase2=nodes2[0], stop_reason=stop,
-        proven_optimal=stop == "exhausted" or not best,  # an empty solution cannot be beaten
+        proven_optimal=stop == "exhausted" or not best,
         table_seconds=getattr(tables, "seconds", 0.0), solve_seconds=time.perf_counter() - t0)

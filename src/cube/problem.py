@@ -13,7 +13,6 @@ def _same_face(prev, m):
 
 
 def _same_face_or_opposite_order(prev, m):
-    # opposite faces commute; allow them only in the order U-D, R-L, F-B
     return prev is not None and (prev // 3 == m // 3 or prev // 3 - m // 3 == 3)
 
 

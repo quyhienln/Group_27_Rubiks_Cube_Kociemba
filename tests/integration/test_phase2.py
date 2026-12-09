@@ -29,7 +29,7 @@ def test_solution_replays_and_uses_only_phase2_moves(tables, seq):
     sol = phase2_solve(s, tables, max_length=18)
     assert sol is not None and mv.apply_sequence(s, sol).is_solved()
     assert set(sol) <= set(PHASE2_MOVES)
-    assert len(sol) <= len(seq)  # the inverse of the scramble is a solution
+    assert len(sol) <= len(seq)
 
 
 @given(st.lists(st.sampled_from(PHASE2_MOVES), max_size=4))
@@ -46,7 +46,7 @@ def test_solved_state_needs_no_moves(tables):
 
 def test_returns_none_when_bound_too_small(tables):
     s = mv.apply_sequence(SOLVED, "U R2 D' F2 L2 U")
-    optimum = len(bfs(s, g1_successors, lambda x: x.is_solved()).path)  # independent oracle
+    optimum = len(bfs(s, g1_successors, lambda x: x.is_solved()).path)
     assert optimum >= 1
     assert phase2_solve(s, tables, max_length=optimum - 1) is None
     assert len(phase2_solve(s, tables, max_length=optimum)) == optimum
@@ -65,7 +65,6 @@ def test_statistics_are_observable(tables):
 
 @pytest.mark.slow
 def test_every_phase2_start_satisfies_the_parity_relation(tables):
-    # docs/05 "Parity": parity(corners) = parity(ud_edges) xor parity(slice_sorted) inside G1
     for seed in range(12):
         s = mv.random_state(seed)
         for seq in itertools.islice(phase1_solutions(s, tables), 5):

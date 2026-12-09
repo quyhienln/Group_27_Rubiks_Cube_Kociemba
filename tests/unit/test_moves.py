@@ -6,7 +6,6 @@ from hypothesis import strategies as st
 from cube import moves as mv
 from cube.state import SOLVED, CubeState
 
-# docs/04 "Reference move definitions", typed from the document.
 TABLE = {
     "U": ("3 0 1 2 4 5 6 7", "0 0 0 0 0 0 0 0", "3 0 1 2 4 5 6 7 8 9 10 11", "0 " * 12),
     "R": ("4 1 2 0 7 5 6 3", "2 0 0 1 1 0 0 2", "8 1 2 3 11 5 6 7 4 9 10 0", "0 " * 12),
@@ -108,8 +107,8 @@ def test_simplify_known_cases(text, expected):
 def test_simplify_preserves_the_state_and_is_canonical(seq):
     out = mv.simplify(seq)
     assert mv.apply_sequence(SOLVED, out) == mv.apply_sequence(SOLVED, seq)
-    assert len(out) <= len(seq) and mv.simplify(out) == out  # never longer, idempotent
-    for a, b in zip(out, out[1:]):  # no same-face repeat, opposite faces only in U-D, R-L, F-B order
+    assert len(out) <= len(seq) and mv.simplify(out) == out
+    for a, b in zip(out, out[1:]):
         assert a // 3 != b // 3 and not (a // 3 - b // 3 == 3)
 
 

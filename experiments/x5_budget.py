@@ -18,7 +18,7 @@ def run(tables, budgets=BUDGETS, limit=30):
     rows = []
     for item_id, f in datasets.load("random-state")[:limit]:
         state = from_facelets(f)
-        for b in budgets:  # no target: only the budget stops the search
+        for b in budgets:
             r = solve(state, tables, time_budget=b)
             ok = apply_sequence(state, r.text).is_solved()
             if not ok:

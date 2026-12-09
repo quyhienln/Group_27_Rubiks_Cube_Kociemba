@@ -5,8 +5,6 @@ import pytest
 
 from search.ida_star import SearchResult, astar, bfs, ida_star, ida_star_all, iddfs
 
-# Toy problem: sort a permutation by swapping adjacent items (move k swaps k and k+1).
-# Optimal solution length = number of inversions (bubble-sort distance).
 
 
 def succ(p):
@@ -24,7 +22,7 @@ def inversions(p):
     return sum(p[i] > p[j] for i in range(len(p)) for j in range(i + 1, len(p)))
 
 
-def h_misplaced(p):  # one swap fixes at most 2 positions: admissible
+def h_misplaced(p):
     return (sum(x != i for i, x in enumerate(p)) + 1) // 2
 
 
@@ -59,7 +57,7 @@ def test_start_is_goal_returns_empty_path(name):
 
 
 def test_depth_limit_exhausts():
-    r = ida_star((3, 2, 1, 0), succ, goal, lambda p: 0, max_depth=5)  # needs 6
+    r = ida_star((3, 2, 1, 0), succ, goal, lambda p: 0, max_depth=5)
     assert r.path is None and r.stop_reason == "exhausted"
     r = iddfs((3, 2, 1, 0), succ, goal, max_depth=5)
     assert r.path is None and r.stop_reason == "exhausted"
@@ -79,10 +77,8 @@ def test_node_budget_stops_search(name):
 
 
 def test_prune_hook_is_respected():
-    # forbid repeating the same swap twice in a row (it is an immediate undo): still optimal
     r = ida_star((2, 1, 0), succ, goal, lambda p: 0, max_depth=6, prune=lambda prev, k: prev == k)
     assert len(r.path) == 3 and all(a != b for a, b in zip(r.path, r.path[1:]))
-    # forbidding swap 0 entirely makes (1, 0, 2) unsolvable
     r = ida_star((1, 0, 2), succ, goal, lambda p: 0, max_depth=6, prune=lambda prev, k: k == 0)
     assert r.path is None
 
@@ -91,7 +87,7 @@ def test_ida_star_statistics():
     r = ida_star((3, 2, 1, 0), succ, goal, lambda p: 0, max_depth=10)
     assert r.bound == 6 and len(r.nodes_per_iteration) == 7
     assert r.nodes == sum(r.nodes_per_iteration) and r.elapsed >= 0
-    done = r.nodes_per_iteration[:-1]  # the final iteration stops at the first solution
+    done = r.nodes_per_iteration[:-1]
     assert done == sorted(done) and 0 < r.nodes_per_iteration[-1]
 
 
@@ -117,7 +113,7 @@ def test_enumerate_yields_every_solution_by_increasing_length(p):
 
 def test_enumerate_is_lazy():
     gen = ida_star_all((3, 2, 1, 0), succ, goal, lambda p: 0, max_depth=30)
-    assert len(next(gen)) == 6  # would take forever if it enumerated depth 30 eagerly
+    assert len(next(gen)) == 6
 
 
 def test_max_depth_may_be_a_callable_that_shrinks_during_enumeration():
@@ -125,8 +121,8 @@ def test_max_depth_may_be_a_callable_that_shrinks_during_enumeration():
     seen = []
     for path in ida_star_all((1, 0, 2, 3), succ, goal, h_misplaced, lambda: limit["d"]):
         seen.append(len(path))
-        limit["d"] = 3  # e.g. a better solution of length 4 was found elsewhere
-    assert max(seen) <= 3 and seen[0] == 1  # nothing deeper than the lowered limit is searched
+        limit["d"] = 3
+    assert max(seen) <= 3 and seen[0] == 1
 
 
 def test_deadline_in_the_past_stops_with_time():
@@ -142,13 +138,11 @@ def test_should_stop_hook_ends_search_with_its_reason():
 def test_should_stop_is_polled_dynamically_and_works_for_enumeration():
     state = {"stop": False}
     stats = SearchResult()
-    # reversing 5 items has 768 optimal solutions of length 10 (reduced words of the longest
-    # element of S5); with the exact heuristic they are enumerated quickly when unrestricted.
     gen = ida_star_all((4, 3, 2, 1, 0), succ, goal, inversions, 10, stats=stats,
                        should_stop=lambda: "time" if state["stop"] else None)
-    assert len(next(gen)) == 10  # unrestricted until the hook starts answering
+    assert len(next(gen)) == 10
     state["stop"] = True
-    rest = list(gen)  # the hook is polled every 256 nodes, so a few more may still arrive
+    rest = list(gen)
     assert stats.stop_reason == "time" and len(rest) < 767
 
 

@@ -87,7 +87,7 @@ class Worker:
     def _read(stream, replies):
         for line in stream:
             replies.put(line)
-        replies.put(None)  # the process exited
+        replies.put(None)
 
     def close(self):
         if self._proc:
@@ -173,12 +173,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path):
         target = (FRONTEND / ("index.html" if path in ("", "/") else path.lstrip("/"))).resolve()
-        if FRONTEND not in target.parents or not target.is_file():  # blocks ../ traversal
+        if FRONTEND not in target.parents or not target.is_file():
             return self._send(404, {"error": "not found"})
         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         self._send(200, target.read_bytes(), ctype)
 
-    def log_message(self, fmt, *args):  # keep the console quiet except for errors
+    def log_message(self, fmt, *args):
         if args and str(args[1]).startswith(("4", "5")):
             super().log_message(fmt, *args)
 
@@ -191,7 +191,7 @@ def main():
     p = argparse.ArgumentParser(description="Serve the cube playback UI on 127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     httpd = make_server(p.parse_args().port)
-    WORKER.call(["scramble", "--length", "0"])  # start the worker and load the tables up front
+    WORKER.call(["scramble", "--length", "0"])
     print(f"Open http://127.0.0.1:{httpd.server_address[1]}/  (Ctrl+C to stop)")
     try:
         httpd.serve_forever()

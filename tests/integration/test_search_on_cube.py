@@ -25,7 +25,7 @@ def check_all_agree(seq):
     ]
     for r in [ref] + results:
         assert r.stop_reason == "found"
-        assert mv.apply_sequence(start, r.path).is_solved()  # replay verification (C5)
+        assert mv.apply_sequence(start, r.path).is_solved()
         assert len(r.path) == len(ref.path) <= len(seq)
 
 

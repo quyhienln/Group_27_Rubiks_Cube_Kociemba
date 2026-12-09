@@ -51,7 +51,7 @@ def test_random_states_in_range(seed):
 
 
 def test_slice_ignores_order_of_slice_edges():
-    s = mv.apply_sequence(SOLVED, "R2 L2")  # swaps slice edges among slice positions
+    s = mv.apply_sequence(SOLVED, "R2 L2")
     assert co.slice_coord(s) == 0 and co.slice_sorted(s) != 0
 
 
@@ -77,7 +77,7 @@ def test_g1_generators_stay_in_g1(seq):
     s = mv.apply_sequence(SOLVED, seq)
     assert co.in_g1(s)
     assert co.twist(s) == co.flip(s) == co.slice_coord(s) == 0
-    co.corners(s), co.ud_edges(s), co.slice_sorted(s)  # must not raise
+    co.corners(s), co.ud_edges(s), co.slice_sorted(s)
 
 
 def test_in_g1_false_after_quarter_turn_of_r():
