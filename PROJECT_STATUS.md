@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-12-03
-**Current phase:** MVP complete: milestones M0 to M7 on branch `feat/complete-solver` (not merged
-into `main`, not pushed), plus a UI performance and usability pass.
+**Last updated:** 2026-12-09
+**Current phase:** MVP complete: milestones M0 to M7, plus a UI performance and usability pass,
+merged into `main` on 2026-12-09 through PR #1 (merge commit `e17d1ac`).
 **Implementation status:** Working pure-Python Two-Phase solver, CLI, benchmark harness and local
 playback UI. Every solution is replay-verified before it is returned.
 
@@ -79,6 +79,5 @@ D5 (public release and licensing). All other decisions in
 
 ## Next steps
 
-1. Review `feat/complete-solver` and decide whether to merge it into `main` and push.
-2. Decide D5 (licensing) if the project is to be published.
-3. Optional research: X4 move ordering, specialized Phase 1, X3 symmetry-reduced tables.
+1. Decide D5 (licensing) if the project is to be published.
+2. Optional research: X4 move ordering, specialized Phase 1, X3 symmetry-reduced tables.
