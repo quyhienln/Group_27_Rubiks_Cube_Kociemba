@@ -37,8 +37,6 @@ parity and the large regression corpus), `node --test visualization/frontend/tes
   tables, which use only `coordinates.py` and `search/heuristics.py`.
 - **Pruning-table construction** does not reach the search engine.
 - **Playback code** (`player.mjs`, `style.css`) reaches no Python.
-- **Local-only files** (`AGENTS.md`, `CLAUDE.md`, `docs/handoffs/`, `.claude/`) are excluded
-  through `.git/info/exclude`. No tracked file links to them.
 
 ## Keeping this page true
 
