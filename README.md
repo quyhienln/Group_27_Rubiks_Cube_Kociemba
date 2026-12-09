@@ -16,6 +16,7 @@ pip install -e ".[dev]"            installs the package, pytest and hypothesis
 kociemba build-tables              builds ~6 MB of tables into data/generated/ (about 40 s, once)
 kociemba solve "R U R' U' F2 D L'"
 kociemba solve --facelets UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB --json
+kociemba scramble                  a new random 25-move scramble each run (seed printed to stderr)
 kociemba scramble --seed 7 --random-state
 kociemba solve "R U F" --exhaustive  runs to exhaustion and proves optimality (slow for deep cubes)
 ```

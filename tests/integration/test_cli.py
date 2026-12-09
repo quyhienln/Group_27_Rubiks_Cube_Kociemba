@@ -87,6 +87,16 @@ def test_scramble_is_deterministic_and_has_requested_length(capsys):
     assert a == b != c and len(mv.parse(a.strip())) == 12
 
 
+@pytest.mark.parametrize("extra", [[], ["--random-state"]])
+def test_scramble_without_seed_is_random_and_reports_its_seed(capsys, extra):
+    code, a, err = run(capsys, "scramble", *extra)
+    _, b, _ = run(capsys, "scramble", *extra)
+    assert code == 0 and a != b
+    seed = err.strip().removeprefix("seed: ")
+    _, again, _ = run(capsys, "scramble", "--seed", seed, *extra)
+    assert again == a
+
+
 def test_random_state_scramble_prints_legal_facelets(capsys):
     code, out, _ = run(capsys, "scramble", "--seed", "3", "--random-state")
     assert code == 0 and from_facelets(out.strip()) == mv.random_state(3)

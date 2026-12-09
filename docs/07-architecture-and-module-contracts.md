@@ -212,7 +212,9 @@ with one implementation. Plain modules and functions; small value types where us
   [--exhaustive] [--json]`; `kociemba scramble [--seed N] [--length N] [--random-state]
   [--facelets]`; `kociemba build-tables`; `kociemba worker`. Also runnable as `python -m kociemba`.
 - **Outputs:** human-readable report or, with `--json`, the `SolveResult` fields as JSON (this
-  is the interface the visualization uses).
+  is the interface the visualization uses). `scramble` without `--seed` draws a fresh random
+  seed and prints `seed: N` to stderr, so stdout holds only the scramble and `--seed N`
+  reproduces it.
 - **`worker`:** loads the tables once, then reads one JSON list of CLI arguments per stdin line
   and writes one line `{"code", "stdout", "stderr"}` per request, running the same `main()`. A
   line that is not a list answers code 2. Used by `visualization/serve.py` (ADR-0005 amendment).

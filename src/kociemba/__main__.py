@@ -4,6 +4,7 @@ Exit codes: 0 success, 2 invalid input (illegal cube, bad move token, bad argume
 """
 import argparse
 import json
+import secrets
 import sys
 
 from cube.facelets import from_facelets, to_facelets
@@ -31,7 +32,8 @@ def _build_parser():
     s.add_argument("--json", action="store_true", help="print the full report as JSON")
 
     c = sub.add_parser("scramble", help="print a seeded scramble")
-    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--seed", type=int, default=None,
+                   help="reproduce a scramble (default: a fresh random seed, printed to stderr)")
     c.add_argument("--length", type=int, default=25, help="number of random moves")
     c.add_argument("--random-state", action="store_true",
                    help="uniformly random legal state, printed as facelets (not a move sequence)")
@@ -93,10 +95,14 @@ def _cmd_solve(args, parser):
 
 
 def _cmd_scramble(args):
+    seed = args.seed
+    if seed is None:
+        seed = secrets.randbelow(2**32)
+        print(f"seed: {seed}", file=sys.stderr)
     if args.random_state:
-        print(to_facelets(random_state(args.seed)))
+        print(to_facelets(random_state(seed)))
         return 0
-    moves = random_moves(args.seed, args.length)
+    moves = random_moves(seed, args.length)
     print(to_facelets(apply_sequence(SOLVED, moves)) if args.facelets else format_moves(moves))
     return 0
 

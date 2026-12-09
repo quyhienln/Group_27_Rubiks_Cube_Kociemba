@@ -52,6 +52,10 @@ Windows 11, CPython 3.15.0, Node 24, Microsoft Edge 158 (headless).
   Server overhead per request fell from about 127 ms to 1.3 ms (median of 7) with the worker
   process; 10 quick step clicks now give 10 turns (previously 1).
 
+- 2026-12-09: `kociemba scramble` without `--seed` draws a fresh random seed and prints it to
+  stderr (it used to repeat seed 0). After the change: 416 fast tests (`pytest`) and 13 JS tests
+  pass; the slow tier was not re-run (no solver code changed).
+
 ## Known limitations
 
 - The UI was checked in headless Edge (Chromium), not visually by a person, and not in Firefox
