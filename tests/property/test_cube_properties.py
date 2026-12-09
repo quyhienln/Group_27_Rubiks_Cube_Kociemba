@@ -20,7 +20,7 @@ def test_sequence_then_inverse_is_identity(seq):
 
 @given(seqs)
 def test_random_sequences_produce_legal_states(seq):
-    state_of(seq).validate()  # raises on V1-V5
+    state_of(seq).validate()
 
 
 @given(seqs, st.integers(0, 17))

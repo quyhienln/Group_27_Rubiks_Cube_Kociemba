@@ -52,7 +52,7 @@ def run(name, tables, target, time_budget, limit=None, node_budget=None):
     from kociemba.solver import solve
 
     fmt = datasets.read_header(datasets.DATASET_DIR / f"{name}.txt")["format"]
-    for w in WARMUP:  # docs/09 step 3: excluded from results
+    for w in WARMUP:
         solve(apply_sequence(SOLVED, w), tables, target_length=target, time_budget=time_budget)
     rows = []
     for item_id, item in datasets.load(name)[:limit]:

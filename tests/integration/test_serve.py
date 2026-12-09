@@ -23,17 +23,17 @@ def test_valid_requests_become_argument_lists(payload, expected):
 
 
 @pytest.mark.parametrize("payload", [
-    {},                                         # neither input
-    {"moves": "R", "facelets": "U" * 54},       # both inputs
-    {"moves": "R; rm -rf /"},                   # characters outside move notation
-    {"moves": "--facelets x"},                  # option injection
-    {"moves": "R " * 300},                      # too long
-    {"facelets": "U" * 53},                     # wrong length
-    {"facelets": "U" * 53 + "!"},               # bad character
-    {"moves": "R", "target": 99},               # out of range
-    {"moves": "R", "time": 0},                  # out of range
-    {"moves": "R", "time": "5; ls"},            # wrong type
-    {"moves": 5},                               # wrong type
+    {},
+    {"moves": "R", "facelets": "U" * 54},
+    {"moves": "R; rm -rf /"},
+    {"moves": "--facelets x"},
+    {"moves": "R " * 300},
+    {"facelets": "U" * 53},
+    {"facelets": "U" * 53 + "!"},
+    {"moves": "R", "target": 99},
+    {"moves": "R", "time": 0},
+    {"moves": "R", "time": "5; ls"},
+    {"moves": 5},
 ])
 def test_invalid_requests_are_rejected(payload):
     with pytest.raises(serve.BadRequest):
@@ -108,8 +108,8 @@ def test_worker_command_answers_one_json_line_per_request():
         p.kill()
     assert ok["code"] == 0 and ok["stdout"].split() == mv.format_moves(mv.random_moves(3, 8)).split()
     assert bad["code"] == 2 and "Q" in bad["stderr"]
-    assert null["code"] == 2  # not a list of arguments
-    assert main(["scramble", "--seed", "3", "--length", "8"]) == 0  # same entry point
+    assert null["code"] == 2
+    assert main(["scramble", "--seed", "3", "--length", "8"]) == 0
 
 
 def test_run_cli_reuses_one_worker_process():

@@ -10,7 +10,6 @@ from search.heuristics import bfs_distance_table
 N_SLICE = co.N_SLICE
 N_SLICE_SORTED = co.N_SLICE_SORTED
 
-# name -> (first coordinate size, second coordinate size, first move table, second move table, #moves)
 SPECS = {
     "twist_slice": (co.N_TWIST, co.N_SLICE, "twist", "slice", 18),
     "flip_slice": (co.N_FLIP, co.N_SLICE, "flip", "slice", 18),

@@ -53,7 +53,7 @@ def orientation_pdb_heuristic():
 def level_counts(rule, depth):
     """Number of move sequences of each length 0..depth that survive `rule` (measured by search)."""
     r = iddfs(SOLVED, pb.successors, lambda s: False, max_depth=depth, prune=pb.PRUNE_RULES[rule])
-    cum = r.nodes_per_iteration  # cum[b] = nodes with g <= b
+    cum = r.nodes_per_iteration
     return [cum[0]] + [cum[k] - cum[k - 1] for k in range(1, len(cum))]
 
 
@@ -86,7 +86,7 @@ def run_x1(depths, per_depth, node_budget):
                                  seconds=r.elapsed,
                                  replay_ok=mv.apply_sequence(start, r.path).is_solved() if found else None))
                 if found and not rows[-1]["replay_ok"]:
-                    raise AssertionError(f"replay failed: {rows[-1]}")  # invalidates the run
+                    raise AssertionError(f"replay failed: {rows[-1]}")
     return rows
 
 

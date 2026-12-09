@@ -20,7 +20,6 @@ def in_g1(s):
     return not any(s.co) and not any(s.eo) and all(e >= 8 for e in s.ep[8:])
 
 
-# --- Phase 1 -------------------------------------------------------------------------------
 
 def twist(s):
     x = 0
@@ -62,7 +61,7 @@ def slice_coord(s):
 def slice_state(x):
     positions = []
     for k in (3, 2, 1, 0):
-        c = k  # comb(c, k + 1) = 0 for c <= k
+        c = k
         while comb(c + 1, k + 1) <= x:
             c += 1
         x -= comb(c, k + 1)
@@ -73,7 +72,6 @@ def slice_state(x):
     return CubeState(SOLVED.cp, SOLVED.co, ep, SOLVED.eo)
 
 
-# --- Lehmer ranking (ADR-0004) -------------------------------------------------------------
 
 def lehmer_rank(p):
     n, r = len(p), 0
@@ -101,7 +99,6 @@ def lehmer_parity(rank, n):
     return sum(_digits(rank, n)) % 2
 
 
-# --- Phase 2 (G1 only) ---------------------------------------------------------------------
 
 def _require_g1(s):
     if not in_g1(s):

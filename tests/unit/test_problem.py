@@ -46,7 +46,6 @@ def test_baseline_heuristic_zero_only_at_solved():
 
 @given(st.lists(st.integers(0, 17), max_size=20))
 def test_baseline_heuristic_admissible(seq):
-    # a sequence of length n solves its own inverse state, so the true distance is <= n
     assert pb.misplaced_heuristic(mv.apply_sequence(SOLVED, seq)) <= len(seq)
 
 

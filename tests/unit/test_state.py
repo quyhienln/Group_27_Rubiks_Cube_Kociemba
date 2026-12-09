@@ -6,7 +6,6 @@ import pytest
 from cube.state import SOLVED, CubeState
 from cube.validation import InvalidCubeError
 
-# docs/04 table rows for U and R, typed in by hand (not derived from code).
 U = CubeState((3, 0, 1, 2, 4, 5, 6, 7), (0,) * 8, (3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11), (0,) * 12)
 R = CubeState(
     (4, 1, 2, 0, 7, 5, 6, 3),
@@ -32,7 +31,6 @@ def test_identity_is_neutral():
 
 
 def test_composition_formula_r_then_u():
-    # (a*b).cp[i] = a.cp[b.cp[i]]; (a*b).co[i] = (a.co[b.cp[i]] + b.co[i]) mod 3
     ru = R * U
     assert ru.cp == tuple(R.cp[U.cp[i]] for i in range(8))
     assert ru.co == tuple((R.co[U.cp[i]] + U.co[i]) % 3 for i in range(8))

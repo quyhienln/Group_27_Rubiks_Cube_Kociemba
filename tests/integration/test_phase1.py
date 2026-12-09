@@ -18,7 +18,7 @@ def check_candidates(tables, state, count):
     assert sols, "no phase 1 solution found"
     assert [len(x) for x in sols] == sorted(len(x) for x in sols)
     for seq in sols:
-        assert in_g1(mv.apply_sequence(state, seq))  # on the real state, not on coordinates
+        assert in_g1(mv.apply_sequence(state, seq))
         assert all(a // 3 != b // 3 for a, b in zip(seq, seq[1:]))
         assert seq == [] or seq[-1] not in PHASE2_MOVES
     return sols

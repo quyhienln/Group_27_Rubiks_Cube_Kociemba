@@ -1,12 +1,9 @@
-// Playback controller: no input is dropped while a turn animates, and the shown cube always ends
-// at the cursor. Run: node --test visualization/frontend/tests/*.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { SOLVED, applySequence } from "../cube.mjs";
 import { createPlayer } from "../player.mjs";
 
-// A fake animation that finishes only when the test says so.
 function harness() {
   const calls = [];
   const shown = [];

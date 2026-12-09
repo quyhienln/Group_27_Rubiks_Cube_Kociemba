@@ -14,10 +14,8 @@ from cube.moves import MOVES
 
 CHECKSUM_FILE = pathlib.Path(__file__).with_name("checksums.json")
 
-# U U2 U' R2 F2 D D2 D' L2 B2 by move index (docs/02): the moves that keep a state inside G1.
 PHASE2_MOVES = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16]
 
-# Every cached table (move tables and pruning tables); checksums.json holds one SHA-256 each.
 TABLE_NAMES = [
     "move_twist", "move_flip", "move_slice", "move_corners", "move_ud_edges", "move_slice_sorted",
     "prune_twist_slice", "prune_flip_slice", "prune_corners_slice_sorted", "prune_ud_edges_slice_sorted",

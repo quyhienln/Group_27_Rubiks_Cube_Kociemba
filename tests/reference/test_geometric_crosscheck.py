@@ -13,8 +13,8 @@ SOLVED_STR = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"
 
 def test_geometric_model_sanity_u_turn_moves_front_row_to_left():
     g = GeometricCube().apply("U").facelets()
-    assert g[36:39] == "FFF"  # L1..L3 now show the F color
-    assert g[18:21] == "RRR"  # F1..F3 now show the R color
+    assert g[36:39] == "FFF"
+    assert g[18:21] == "RRR"
     assert g[0:9] == "U" * 9
 
 

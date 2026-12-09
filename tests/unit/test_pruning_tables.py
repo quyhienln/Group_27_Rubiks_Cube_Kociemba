@@ -16,8 +16,8 @@ TABLES = [("twist_slice", 1_082_565, 12), ("flip_slice", 1_013_760, 12),
 def test_size_goal_and_reachability(tables, name, size, bound):
     t = tables.prune[name]
     assert len(t) == size and t[0] == 0
-    assert UNREACHED not in t  # every projected state is reachable
-    assert t.count(0) == 1 and max(t) <= bound  # Kociemba's 12 / 18 bounds hold per projection
+    assert UNREACHED not in t
+    assert t.count(0) == 1 and max(t) <= bound
 
 
 @given(st.integers(0, 2**32), st.integers(0, 17))
@@ -28,7 +28,6 @@ def test_phase1_heuristic_consistent(tables, seed, m):
 
 @given(st.lists(st.integers(0, 17), max_size=12))
 def test_phase1_heuristic_admissible(tables, seq):
-    # applying the inverse sequence reaches solved (in G1), so the G1 distance is <= len(seq)
     assert pt.h1(tables, mv.apply_sequence(SOLVED, seq)) <= len(seq)
 
 

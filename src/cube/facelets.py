@@ -9,7 +9,7 @@ CORNER_NAMES = ["URF", "UFL", "ULB", "UBR", "DFR", "DLF", "DBL", "DRB"]
 EDGE_NAMES = ["UR", "UF", "UL", "UB", "DR", "DF", "DL", "DB", "FR", "FL", "BL", "BR"]
 
 
-def _idx(name):  # "U9" -> 8
+def _idx(name):
     return 9 * FACES.index(name[0]) + int(name[1]) - 1
 
 
@@ -21,7 +21,7 @@ EDGE_FACELETS = [[_idx(n) for n in row.split()] for row in (
 
 
 def to_facelets(state):
-    out = [FACES[i // 9] for i in range(54)]  # centers (and placeholders)
+    out = [FACES[i // 9] for i in range(54)]
     for i, (c, o) in enumerate(zip(state.cp, state.co)):
         for n in range(3):
             out[CORNER_FACELETS[i][(n + o) % 3]] = CORNER_NAMES[c][n]
@@ -62,4 +62,4 @@ def from_facelets(text):
             raise InvalidCubeError("F3", f"edge position {EDGE_NAMES[i]}")
     if len(set(cp)) != 8 or len(set(ep)) != 12:
         raise InvalidCubeError("F3", "a cubie occurs more than once")
-    return CubeState.from_arrays(cp, co, ep, eo)  # F4: V1-V5
+    return CubeState.from_arrays(cp, co, ep, eo)

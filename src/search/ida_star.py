@@ -18,11 +18,11 @@ INF = float("inf")
 @dataclass
 class SearchResult:
     path: list | None = None
-    nodes: int = 0                      # nodes whose successors were generated
+    nodes: int = 0
     nodes_per_iteration: list = field(default_factory=list)
-    bound: int = 0                      # final depth / f-bound reached
-    elapsed: float = 0.0                # seconds
-    stop_reason: str = ""               # found | exhausted | budget
+    bound: int = 0
+    elapsed: float = 0.0
+    stop_reason: str = ""
 
 
 class _BudgetExceeded(Exception):
@@ -99,7 +99,7 @@ def astar(start, successors, is_goal, h, node_budget=None):
         while open_heap:
             f, _, s = heapq.heappop(open_heap)
             if f - h(s) > g[s]:
-                continue  # stale entry
+                continue
             if is_goal(s):
                 path = []
                 while parent[s] is not None:
@@ -130,7 +130,7 @@ def _dfs(state, g, bound, prev, path, c):
         yield list(path)
         return bound + 1
     _expand(c["stats"], c["budget"])
-    if c["stop"] is not None and (c["stats"].nodes - 1) & 255 == 0:  # polled every 256 nodes
+    if c["stop"] is not None and (c["stats"].nodes - 1) & 255 == 0:
         reason = c["stop"]()
         if reason:
             raise _Stop(reason)
@@ -151,7 +151,7 @@ def _iterate(start, successors, is_goal, h, max_depth, prune, node_budget, enume
              stop=None):
     c = dict(successors=successors, is_goal=is_goal, h=h, prune=prune, budget=node_budget,
              all=enumerate_all, stats=stats, iter_nodes=0, stop=stop)
-    limit = max_depth if callable(max_depth) else (lambda: max_depth)  # may shrink while running
+    limit = max_depth if callable(max_depth) else (lambda: max_depth)
     bound = h(start)
     t0 = time.perf_counter()
     try:
@@ -159,7 +159,7 @@ def _iterate(start, successors, is_goal, h, max_depth, prune, node_budget, enume
             stats.bound, c["iter_nodes"] = bound, 0
             try:
                 t = yield from _dfs(start, 0, bound, None, [], c)
-            finally:  # also records the final iteration when the consumer stops early
+            finally:
                 stats.nodes_per_iteration.append(c["iter_nodes"])
             if t == INF:
                 break

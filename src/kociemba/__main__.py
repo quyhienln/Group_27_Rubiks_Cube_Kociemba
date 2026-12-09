@@ -12,7 +12,6 @@ from cube.moves import MoveParseError, apply_sequence, format_moves, parse, rand
 from cube.state import SOLVED
 from cube.validation import InvalidCubeError
 
-# Provisional defaults (docs/01 P2, docs/12 D7): to be set from experiment X5 in M5.
 DEFAULT_TARGET = 22
 DEFAULT_TIME = 5.0
 
@@ -63,8 +62,8 @@ def _cmd_worker():
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 argv = json.loads(line)
-                code = main(argv) if isinstance(argv, list) else 2  # main(None) would read sys.argv
-            except Exception as e:  # noqa: BLE001 - a bad request must not kill the worker
+                code = main(argv) if isinstance(argv, list) else 2
+            except Exception as e:
                 print(f"error: {e}", file=sys.stderr)
                 code = 1
         reply.write(json.dumps({"code": code, "stdout": out.getvalue(), "stderr": err.getvalue()}) + "\n")
@@ -126,7 +125,7 @@ def main(argv=None):
         if args.command == "worker":
             return _cmd_worker()
         return _cmd_build_tables()
-    except SystemExit as e:  # argparse errors and --help
+    except SystemExit as e:
         return e.code if isinstance(e.code, int) else 2
     except (InvalidCubeError, MoveParseError) as e:
         print(f"error: {e}", file=sys.stderr)

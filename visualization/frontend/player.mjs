@@ -1,8 +1,3 @@
-// Playback controller, DOM-free. Every action goes through one queue, so input given while a turn
-// animates is carried out after it instead of being dropped; loading a new cube clears the queue.
-//   animate(token, before, backlog): play one turn (backlog = turns still waiting after it)
-//   show(facelets): display this cube; called whenever the cursor settles
-//   render(): refresh the tape and buttons
 import { applyMove, invertToken } from "./cube.mjs";
 
 export function createPlayer({ animate, show, render = () => {} }) {

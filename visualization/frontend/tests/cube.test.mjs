@@ -1,4 +1,3 @@
-// Run: node --test visualization/frontend/tests/
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -36,8 +35,6 @@ test("a sequence followed by its inverse is solved", () => {
   assert.equal(invert("R U F2"), "F2 U' R'");
 });
 
-// CSS rotate3d(x, y, z, a) matrix (CSS Transforms 2, same formula as the spec), in CSS axes
-// (x right, y down, z toward the viewer). Model axes are x right, y up, z front.
 function rotate3d([x, y, z], deg, v) {
   const n = Math.hypot(x, y, z);
   [x, y, z] = [x / n, y / n, z / n];
@@ -49,7 +46,6 @@ function rotate3d([x, y, z], deg, v) {
     [2 * (x * y * sq + z * s), 1 - 2 * (x * x + z * z) * sq, 2 * (y * z * sq - x * s)],
     [2 * (x * z * sq - y * s), 2 * (y * z * sq + x * s), 1 - 2 * (x * x + y * y) * sq],
   ];
-  // CSS matrices act on row vectors in the spec's notation; this is the column-vector form.
   return m.map((row) => Math.round(row[0] * v[0] + row[1] * v[1] + row[2] * v[2]));
 }
 
@@ -58,7 +54,6 @@ const key = (p, n) => `${p}|${n}`;
 
 test("the CSS layer animation moves each sticker to the slot the model moves its color to", () => {
   const index = new Map(SLOTS.map(({ pos, normal }, i) => [key(toCss(pos), toCss(normal)), i]));
-  // Tag each sticker with a unique character so we can follow it through a move.
   const tags = Array.from({ length: 54 }, (_, i) => String.fromCharCode(0x100 + i)).join("");
   for (const token of ["U", "R", "F", "D", "L", "B", "U2", "R'"]) {
     const { axis, degrees, inLayer } = cssTurn(token);

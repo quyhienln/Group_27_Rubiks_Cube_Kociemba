@@ -8,7 +8,6 @@ from kociemba import coordinates as co
 from kociemba import move_tables as mt
 from kociemba import pruning_tables as pt
 
-# name -> (encode, decode, size, move list)
 _MOVE_SPECS = {
     "twist": (co.twist, co.twist_state, co.N_TWIST, list(range(18))),
     "flip": (co.flip, co.flip_state, co.N_FLIP, list(range(18))),
@@ -21,9 +20,9 @@ _MOVE_SPECS = {
 
 @dataclass(frozen=True)
 class Tables:
-    move: dict          # name -> array('H'), flat [coord * n_moves + column]
-    prune: dict         # name -> bytearray of distances
-    seconds: float      # wall time spent building or loading (reported apart from solve time)
+    move: dict
+    prune: dict
+    seconds: float
 
 
 def load_tables(directory=None, recorded=None, record=False):

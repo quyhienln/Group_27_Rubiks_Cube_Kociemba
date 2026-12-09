@@ -1,6 +1,6 @@
 """Generic heuristic helpers: pattern-database construction and max-combination (docs/06)."""
 
-UNREACHED = 255  # never 0: an unreached entry must not read as "at goal"
+UNREACHED = 255
 
 
 def bfs_distance_table(size, goals, n_moves, move_fn):

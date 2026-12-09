@@ -54,20 +54,16 @@ def test_wrong_color_counts_is_f1():
 
 def test_duplicate_center_colors_is_f2():
     s = list(SOLVED_STR)
-    s[4], s[9] = "R", "U"  # counts stay 9 each, but centers U5 and R5 both show R
+    s[4], s[9] = "R", "U"
     assert code_of("".join(s)) == "F2"
 
 
 def test_mirrored_corner_is_f3():
-    # swap R1 and F3 (two stickers of the URF corner): a mirror-image corner cannot exist
     assert code_of(swap(SOLVED_STR, 9, 20)) == "F3"
 
 
 def test_impossible_edge_is_f3():
-    # U8 shows F's color, F2 shows U's: that edge is merely flipped (legal shape, V4) ...
     assert code_of(swap(SOLVED_STR, 7, 19)) == "V4"
-    # ... but R2 -> F and F4 -> R keeps color counts while making UR a second UF edge and
-    # FL an R/L edge that does not exist: F3
     s = list(SOLVED_STR)
     s[10], s[21] = "F", "R"
     assert code_of("".join(s)) == "F3"
@@ -75,7 +71,7 @@ def test_impossible_edge_is_f3():
 
 def test_twisted_corner_is_v3():
     s = list(SOLVED_STR)
-    s[8], s[9], s[20] = SOLVED_STR[20], SOLVED_STR[8], SOLVED_STR[9]  # rotate URF stickers
+    s[8], s[9], s[20] = SOLVED_STR[20], SOLVED_STR[8], SOLVED_STR[9]
     assert code_of("".join(s)) == "V3"
 
 

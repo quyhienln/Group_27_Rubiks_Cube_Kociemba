@@ -15,7 +15,7 @@ SUPERFLIP = CubeState(tuple(range(8)), (0,) * 8, tuple(range(12)), (1,) * 12)
 
 
 def check(state, r):
-    assert mv.apply_sequence(state, r.moves).is_solved()  # replay verification (C5)
+    assert mv.apply_sequence(state, r.moves).is_solved()
     assert r.length == len(r.moves) == r.phase1_length + r.phase2_length
     assert r.text == mv.format_moves(r.moves)
     assert r.stop_reason in ("target", "time", "nodes", "exhausted")
@@ -33,12 +33,12 @@ def test_random_states_are_solved_and_replayed(tables, seed):
     s = mv.random_state(seed)
     r = solve(s, tables, target_length=26, time_budget=20)
     check(s, r)
-    assert r.length <= 30  # docs/05: first solution <= 12 + 18, and we only ever improve on it
+    assert r.length <= 30
 
 
 def test_first_solution_is_within_the_12_plus_18_bound(tables):
     s = mv.random_state(99)
-    r = solve(s, tables, target_length=100)  # accept the first solution found
+    r = solve(s, tables, target_length=100)
     assert r.stop_reason == "target" and r.candidates == 1
     assert r.phase1_length <= 12 and r.phase2_length <= 18
     check(s, r)
@@ -55,7 +55,7 @@ def test_exhaustive_search_matches_bfs_optimum_and_claims_optimality(tables, scr
 
 def test_solutions_never_contain_cancelling_moves(tables):
     r = solve(mv.apply_sequence(SOLVED, "R"), tables, target_length=100)
-    assert r.text == "R'" and r.length == 1  # not the equivalent "R R2" found as a first candidate
+    assert r.text == "R'" and r.length == 1
     for seed in range(6):
         r = solve(mv.random_state(seed), tables, target_length=100)
         assert mv.simplify(r.moves) == r.moves
@@ -65,7 +65,7 @@ def test_solutions_never_contain_cancelling_moves(tables):
 def test_target_is_inclusive(tables):
     s = mv.random_state(17)
     first = solve(s, tables, target_length=100)
-    again = solve(s, tables, target_length=first.length)  # exactly met: stop immediately
+    again = solve(s, tables, target_length=first.length)
     assert again.stop_reason == "target" and again.candidates == 1 and again.moves == first.moves
 
 
@@ -104,7 +104,7 @@ def test_superflip_is_solved(tables):
 def test_illegal_states_are_rejected_before_any_search():
     twisted = CubeState(SOLVED.cp, (1,) + (0,) * 7, SOLVED.ep, SOLVED.eo)
     with pytest.raises(InvalidCubeError) as info:
-        solve(twisted, tables=object())  # a real search would touch `tables` and fail differently
+        solve(twisted, tables=object())
     assert info.value.code == "V3"
     swapped = CubeState((1, 0) + SOLVED.cp[2:], SOLVED.co, SOLVED.ep, SOLVED.eo)
     with pytest.raises(InvalidCubeError) as info:
@@ -113,7 +113,7 @@ def test_illegal_states_are_rejected_before_any_search():
 
 
 def test_a_failed_replay_raises_instead_of_returning(tables, monkeypatch):
-    monkeypatch.setattr(solver, "phase2_solve", lambda *a, **k: [0])  # a wrong "solution"
+    monkeypatch.setattr(solver, "phase2_solve", lambda *a, **k: [0])
     with pytest.raises(SolverError):
         solve(mv.random_state(4), tables)
 

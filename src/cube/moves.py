@@ -8,7 +8,6 @@ FACES = "URFDLB"
 MOVE_NAMES = [f + s for f in FACES for s in ("", "2", "'")]
 _INDEX = {name: i for i, name in enumerate(MOVE_NAMES)}
 
-# docs/04 reference move definitions (clockwise quarter turns), in face order U R F D L B.
 _BASIC = [
     CubeState((3, 0, 1, 2, 4, 5, 6, 7), (0,) * 8, (3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11), (0,) * 12),
     CubeState((4, 1, 2, 0, 7, 5, 6, 3), (2, 0, 0, 1, 1, 0, 0, 2),
@@ -72,7 +71,7 @@ def simplify(seq):
         out, i = [], 0
         while i < len(seq):
             axis = (seq[i] // 3) % 3
-            turns = [0] * 6  # quarter turns accumulated per face of this run
+            turns = [0] * 6
             while i < len(seq) and (seq[i] // 3) % 3 == axis:
                 turns[seq[i] // 3] += seq[i] % 3 + 1
                 i += 1
@@ -101,7 +100,7 @@ def random_state(seed):
     rng.shuffle(cp)
     rng.shuffle(ep)
     if permutation_parity(cp) != permutation_parity(ep):
-        ep[10], ep[11] = ep[11], ep[10]  # bijection odd<->even keeps the draw uniform
+        ep[10], ep[11] = ep[11], ep[10]
     co = [rng.randrange(3) for _ in range(7)]
     eo = [rng.randrange(2) for _ in range(11)]
     co.append(-sum(co) % 3)
