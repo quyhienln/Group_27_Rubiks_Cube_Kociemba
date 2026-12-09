@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two-phase solver bench</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="sheet-head">
+    <h1>Two-phase solver bench</h1>
+    <p>Scramble a cube, solve it with the project's Kociemba solver, and step through the answer one move at a time.</p>
+  </header>
+
+  <main class="sheet">
+    <section class="stage" aria-label="Cube">
+      <div class="viewport" id="viewport" tabindex="0"
+           aria-label="3D cube. Drag or use the arrow keys to turn the view.">
+        <div class="scene" id="scene"></div>
+      </div>
+      <p class="hint">Drag the cube (or focus it and use the arrow keys) to look around. Front is green, top is white.
+        <span class="keys">Keys: <kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Home</kbd> <kbd>End</kbd> start or end.</span></p>
+
+      <div class="tape-wrap">
+        <div class="tape-head">
+          <h2 id="tape-title">Solution</h2>
+          <span class="counter" id="counter" aria-live="polite">no solution yet</span>
+        </div>
+        <ol class="tape" id="tape" aria-labelledby="tape-title"></ol>
+      </div>
+
+      <div class="transport" role="group" aria-label="Playback">
+        <button type="button" id="to-start" title="Back to the scrambled cube">⏮<span class="sr">Back to start</span></button>
+        <button type="button" id="step-back" title="Undo one move">◀<span class="sr">Step back</span></button>
+        <button type="button" id="play" class="primary" title="Play the solution">Play</button>
+        <button type="button" id="step-fwd" title="Do one move">▶<span class="sr">Step forward</span></button>
+        <button type="button" id="to-end" title="Jump to the solved cube">⏭<span class="sr">Jump to end</span></button>
+        <label class="speed">Speed
+          <input type="range" id="speed" min="1" max="8" value="4" aria-valuetext="4 moves per second">
+          <output id="speed-out" for="speed">4/s</output>
+        </label>
+      </div>
+    </section>
+
+    <section class="bench" aria-label="Controls and report">
+      <form id="scramble-form" class="block">
+        <h2>Scramble</h2>
+        <label for="scramble-input">Moves in Singmaster notation</label>
+        <div class="row">
+          <input id="scramble-input" name="moves" autocomplete="off" spellcheck="false"
+                 placeholder="R U R' U' F2 D L'">
+          <button type="submit">Apply</button>
+        </div>
+        <p class="field-error" id="scramble-error" role="alert"></p>
+        <div class="row">
+          <button type="button" id="random-moves">Random 25 moves</button>
+          <button type="button" id="random-state">Random state</button>
+          <button type="button" id="reset">Solved cube</button>
+        </div>
+      </form>
+
+      <div class="block">
+        <h2>Solve</h2>
+        <div class="row settings">
+          <label>Stop at <input type="number" id="target" min="0" max="30" value="22"> moves</label>
+          <label>or after <input type="number" id="time" min="0.1" max="30" step="0.1" value="5"> s</label>
+        </div>
+        <button type="button" id="solve" class="primary wide">Solve this cube</button>
+        <p class="status" id="status" role="status"></p>
+      </div>
+
+      <div class="block report" id="report" hidden>
+        <h2>Report</h2>
+        <dl>
+          <div><dt>Length</dt><dd id="r-length"></dd></div>
+          <div><dt>Phase 1 + phase 2</dt><dd id="r-split"></dd></div>
+          <div><dt>Candidates tried</dt><dd id="r-candidates"></dd></div>
+          <div><dt>Nodes expanded</dt><dd id="r-nodes"></dd></div>
+          <div><dt>Stopped because</dt><dd id="r-stop"></dd></div>
+          <div><dt>Optimal</dt><dd id="r-optimal"></dd></div>
+          <div><dt>Solve time</dt><dd id="r-time"></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <details class="editor block" id="editor">
+      <summary>Paint a cube from a real one</summary>
+      <p>Pick a color, then click stickers on the net. Centers are fixed. When the net matches your cube, load it.</p>
+      <div class="palette" role="radiogroup" aria-label="Paint color" id="palette"></div>
+      <div class="net" id="net"></div>
+      <div class="row">
+        <button type="button" id="load-net" class="primary">Load this cube</button>
+        <button type="button" id="copy-net">Copy the current cube to the net</button>
+      </div>
+      <p class="field-error" id="net-error" role="alert"></p>
+    </details>
+  </main>
+</body>
+</html>

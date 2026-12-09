@@ -1,8 +1,8 @@
 # 07: Architecture and Module Contracts
 
-All filenames below are **proposed future modules**. None exist yet. They are specified here,
-not as empty source files, so that interfaces are agreed before code is written. Contracts list
-inputs, outputs, invariants, and dependencies; function bodies are deliberately absent.
+Each module below exists in `src/` or `visualization/` as named. Each entry is its contract:
+purpose, inputs, outputs, invariants, and dependencies. Function bodies are deliberately absent;
+read the source for them.
 
 ## Layering
 
@@ -36,6 +36,7 @@ with one implementation. Plain modules and functions; small value types where us
 | `tests/property/` | Property-based tests of invariants (random states and sequences). |
 | `tests/integration/` | End-to-end solver tests with replay verification. |
 | `tests/regression/` | Fixed states that once failed or are reference cases. |
+| `tests/reference/` | Independent models that cross-check the cube model (`geometric_cube.py`, docs/04 example 4). |
 | `benchmarks/datasets/` | Versioned, deterministic benchmark inputs (small, human-curated, committed). |
 | `benchmarks/results/` | Summarized results that a report cites (raw output is not committed). |
 | `experiments/reports/` | Hypothesis-driven experiment reports. |
@@ -73,7 +74,29 @@ with one implementation. Plain modules and functions; small value types where us
 - **Invariants:** pure; never "repairs" a state; every constraint independently testable.
 - **Depends on:** nothing in `src/` beyond simple shared constants.
 
-(Facelet conversion, when added, gets its own module in `src/cube/` with a contract added here first.)
+### `src/cube/facelets.py`
+
+- **Purpose:** convert between cube states and 54-character facelet strings (docs/04 "Facelet
+  numbering", [ADR-0003](decisions/0003-facelet-convention.md)).
+- **Inputs:** a state, or a facelet string in any six colors (centers define the faces).
+- **Outputs:** a facelet string over `URFDLB`, or a validated state.
+- **Invariants:** `from_facelets(to_facelets(s)) = s` for every legal s; F1-F3 are checked before
+  conversion and V1-V5 after it (F4), each raising `InvalidCubeError` with its code.
+- **Depends on:** `state.py`, `validation.py`.
+
+### `src/cube/problem.py`
+
+- **Purpose:** the cube as a search problem (docs/06): successor moves, redundancy-pruning rules,
+  and a baseline heuristic.
+- **Inputs:** a cube state; for pruning, the previous move index (or none) and the candidate move
+  index.
+- **Outputs:** `successors(state)` yields `(move index, next state)` for all 18 moves;
+  `PRUNE_RULES` maps a rule name to a predicate; `misplaced_heuristic(state)` returns an integer.
+- **Invariants:** `misplaced_heuristic` is admissible and consistent (one move changes at most 4
+  corners and 4 edges). `same-face+opposite-order` allows opposite faces only in the order U then
+  D, R then L, F then B.
+- **Depends on:** `cube/moves.py`. Imports nothing from `src/search`; search code receives these
+  functions as arguments.
 
 ### `src/search/ida_star.py`
 
@@ -81,9 +104,13 @@ with one implementation. Plain modules and functions; small value types where us
   unless they grow large enough to merit separate modules (decide in M2, record here).
 - **Inputs:** start state; `successors(state) -> iterable of (move, next_state)`;
   `is_goal(state)`; admissible `h(state) -> int`; optional depth limit, node budget, and a
-  hook to prune move pairs (e.g. same-face repeats).
+  hook to prune move pairs (e.g. same-face repeats), a wall-clock `deadline`, and a
+  `should_stop()` hook (polled every 256 nodes, returns a reason string or None). The depth
+  limit of an enumeration may be a callable that is re-read before each deepening, so a caller
+  can shrink it as better solutions are found.
 - **Outputs:** a move list (or none), plus statistics: nodes expanded per iteration, final
-  bound, elapsed time, and the reason for stopping (found, exhausted, budget).
+  bound, elapsed time, and the reason for stopping (found, exhausted, budget, time, or any
+  reason returned by `should_stop`).
 - **Invariants:** with admissible h and no budget cut-off, the returned path is optimal for the
   given move set and goal; returns every solution at a bound when asked to enumerate (needed by
   Phase 1); never mutates states.
@@ -128,6 +155,19 @@ with one implementation. Plain modules and functions; small value types where us
   goal entries are 0; Phase 2 tables use only Phase 2 moves; unreachable entries marked.
 - **Depends on:** `move_tables.py`, `src/search/heuristics.py`.
 
+### `src/kociemba/tables.py`
+
+- **Purpose:** build or load every move and pruning table through the checksummed cache
+  ([ADR-0004](decisions/0004-coordinate-ranking-and-table-cache.md)); `python -m kociemba.tables
+  --record` regenerates `checksums.json`.
+- **Inputs:** optional cache directory (default `data/generated/`, ignored by Git; override with
+  `KOCIEMBA_TABLE_DIR`).
+- **Outputs:** a `Tables` value: move tables, pruning tables, and the seconds spent (reported
+  separately from solve time).
+- **Invariants:** a table read from disk matches its recorded SHA-256; a rebuilt table that does
+  not match raises `ChecksumError`; regeneration is deterministic.
+- **Depends on:** `coordinates.py`, `move_tables.py`, `pruning_tables.py`.
+
 ### `src/kociemba/phase1.py`
 
 - **Purpose:** enumerate Phase 1 solutions (all solutions of each length in increasing order).
@@ -143,21 +183,43 @@ with one implementation. Plain modules and functions; small value types where us
 - **Inputs:** cube state in G1, tables, maximum length.
 - **Outputs:** move list or none (if no solution within the bound).
 - **Invariants:** uses only the 10 Phase 2 moves; optimal within G1 for the bound; rejects
-  non-G1 input.
-- **Depends on:** `src/search/ida_star.py`, tables, `coordinates.py`.
+  non-G1 input; returns exactly what the generic IDA\* returns on the same coordinate problem
+  (tested in `tests/integration/test_phase2_equivalence.py`).
+- **Depends on:** tables, `coordinates.py`. Since M5 it is a specialized IDA\* rather than a
+  call into `src/search/ida_star.py`, measured 2.7 times faster on the full solver
+  (experiments/reports/2026-12-03-M5-phase2-specialization.md).
 
 ### `src/kociemba/solver.py`
 
 - **Purpose:** public entry point; validates input, runs the candidate loop (docs/05 §4), returns
   the best solution.
-- **Inputs:** cube state (later also facelet string or scramble text); target length; time budget.
-- **Outputs:** solution moves in canonical text, length (HTM), and a report: Phase 1/Phase 2
-  split, candidates examined, nodes expanded, whether the target was met or which limit stopped
-  the search, table load time vs solve time.
+- **Inputs:** a cube state (facelet strings and scramble text are converted by the CLI); optional
+  target length, time budget, node budget. Limits bind only once a first valid solution exists,
+  so a valid answer (at most 12 + 18 moves) is always returned. No target and no limits means
+  "run to exhaustion".
+- **Outputs:** `SolveResult`: moves, canonical text, length (HTM), Phase 1/Phase 2 split,
+  candidates examined, nodes per phase, `stop_reason` (target, time, nodes, exhausted),
+  `proven_optimal`, table load seconds, solve seconds.
 - **Invariants:** rejects illegal states before searching; every returned solution is replayed
-  on the input and confirmed solved before returning (a failed replay is a bug and raises);
-  never claims optimality unless the exhaustive condition of docs/05 holds.
+  on the input and confirmed solved before returning (a failed replay is a bug and raises
+  `SolverError`); returned moves are simplified at the phase junction (no same-face repeats);
+  `proven_optimal` is True only when the candidate loop ran to exhaustion (docs/05 §4).
 - **Depends on:** everything above. Never on `visualization/`.
+
+### `src/kociemba/__main__.py` (command line)
+
+- **Commands:** `kociemba solve MOVES | --facelets S [--target N] [--time S] [--nodes N]
+  [--exhaustive] [--json]`; `kociemba scramble [--seed N] [--length N] [--random-state]
+  [--facelets]`; `kociemba build-tables`; `kociemba worker`. Also runnable as `python -m kociemba`.
+- **Outputs:** human-readable report or, with `--json`, the `SolveResult` fields as JSON (this
+  is the interface the visualization uses). `scramble` without `--seed` draws a fresh random
+  seed and prints `seed: N` to stderr, so stdout holds only the scramble and `--seed N`
+  reproduces it.
+- **`worker`:** loads the tables once, then reads one JSON list of CLI arguments per stdin line
+  and writes one line `{"code", "stdout", "stderr"}` per request, running the same `main()`. A
+  line that is not a list answers code 2. Used by `visualization/serve.py` (ADR-0005 amendment).
+- **Invariants:** exit code 0 on success, 2 on invalid input; the error message names the
+  violated constraint code (V1–V5, F1–F3) or the bad move token and its position.
 
 ## Data flow (integrated solver)
 

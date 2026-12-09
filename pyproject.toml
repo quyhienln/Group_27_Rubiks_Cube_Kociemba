@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rubiks-cube-kociemba"
+version = "1.0.0"
+description = "Research implementation of Kociemba's Two-Phase Rubik's Cube solver"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest", "hypothesis"]
+
+[project.scripts]
+kociemba = "kociemba.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+kociemba = ["checksums.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = ["slow: builds Kociemba tables or runs many full solves (run with -m slow)"]
+addopts = "-m 'not slow'"

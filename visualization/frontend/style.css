@@ -1,0 +1,363 @@
+/* Engineering-drawing sheet. The only saturated colors are the six sticker colors (docs/02). */
+:root {
+  --paper: #e6ecf0;
+  --grid: #cbd6de;
+  --ink: #1c2a39;
+  --graphite: #5a6a79;
+  --plastic: #15191e;
+  --U: #f7f7f2;
+  --R: #c8102e;
+  --F: #00843d;
+  --D: #ffd100;
+  --L: #ff6a13;
+  --B: #0051ba;
+  --s: 56px; /* cubie size, set from the viewport width by app.mjs */
+  font-family: "Bahnschrift", "DIN Alternate", "D-DIN", "Arial Narrow", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.sheet-head {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  font-weight: 700;
+  font-stretch: 87.5%;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.sheet-head p {
+  max-width: 34rem;
+  margin: 0.6rem 0 0;
+  color: var(--graphite);
+  font-size: 1.05rem;
+}
+
+h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.sheet {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .sheet { grid-template-columns: 1fr; }
+}
+
+/* --- cube -------------------------------------------------------------------------------- */
+
+.viewport {
+  position: relative;
+  height: calc(var(--s) * 6.2);
+  perspective: calc(var(--s) * 22);
+  touch-action: none;
+  cursor: grab;
+  border: 1px solid var(--ink);
+  background: color-mix(in srgb, var(--paper) 70%, white);
+}
+
+.viewport:active { cursor: grabbing; }
+
+.scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.sticker, .core {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  left: calc(var(--s) / -2);
+  top: calc(var(--s) / -2);
+  background: var(--plastic);
+  backface-visibility: hidden;
+}
+
+.core {
+  width: calc(var(--s) * 3);
+  height: calc(var(--s) * 3);
+  left: calc(var(--s) * -1.5);
+  top: calc(var(--s) * -1.5);
+}
+
+.sticker::after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 11%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+[data-c="U"] { --c: var(--U); }
+[data-c="R"] { --c: var(--R); }
+[data-c="F"] { --c: var(--F); }
+[data-c="D"] { --c: var(--D); }
+[data-c="L"] { --c: var(--L); }
+[data-c="B"] { --c: var(--B); }
+
+.hint {
+  margin: 0.4rem 0 1.25rem;
+  color: var(--graphite);
+  font-size: 0.9rem;
+}
+
+kbd {
+  padding: 0 0.3em;
+  font: inherit;
+  font-size: 0.85em;
+  border: 1px solid var(--graphite);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: white;
+}
+
+#speed-out { min-width: 2.2em; color: var(--ink); }
+
+@media (hover: none) { .hint .keys { display: none; } }  /* touch screens have no keyboard */
+
+/* --- move tape: the one loud element ------------------------------------------------------ */
+
+.tape-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.counter { color: var(--graphite); }
+
+.tape {
+  list-style: none;
+  margin: 0;
+  padding: 0.9rem 0.25rem 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 4.25rem;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.tape:empty::before {
+  content: "Solve a scrambled cube to see its moves here.";
+  color: var(--graphite);
+  align-self: center;
+}
+
+.tape li { display: contents; }
+
+.tape button {
+  position: relative;
+  min-width: 3.1rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.95rem;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+
+.tape button::before { /* face swatch */
+  content: "";
+  position: absolute;
+  left: 0.3rem;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 0.3rem;
+  border-radius: 1px;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+.tape button.done { color: var(--graphite); background: transparent; border-style: dashed; }
+
+.tape button.next {
+  transform: translateY(-5px);
+  border-width: 2px;
+  box-shadow: 0 5px 0 -1px var(--ink);
+}
+
+.tape .phase-break {
+  display: flex;
+  align-items: center;
+  padding: 0 0.35rem;
+  color: var(--graphite);
+  font-size: 0.8rem;
+  border-left: 2px solid var(--ink);
+}
+
+/* --- controls ----------------------------------------------------------------------------- */
+
+button, input {
+  font: inherit;
+  color: var(--ink);
+}
+
+button {
+  padding: 0.5rem 0.85rem;
+  background: white;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+button:hover { background: color-mix(in srgb, var(--grid) 55%, white); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+button.primary { background: var(--ink); color: var(--paper); }
+button.primary:hover { background: color-mix(in srgb, var(--ink) 85%, white); }
+
+button.wide { width: 100%; padding: 0.75rem; font-size: 1.1rem; }
+
+:focus-visible {
+  outline: 3px solid var(--B);
+  outline-offset: 2px;
+}
+
+input {
+  padding: 0.5rem 0.6rem;
+  background: white;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  min-width: 0;
+}
+
+input[type="number"] { width: 4.5rem; }
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.transport > button { min-width: 2.75rem; }
+#play { min-width: 5.5rem; }
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  color: var(--graphite);
+}
+
+.bench { display: grid; gap: 1.25rem; }
+
+.block {
+  padding: 1.1rem 1.2rem 1.2rem;
+  background: color-mix(in srgb, var(--paper) 45%, white);
+  border: 1px solid var(--ink);
+}
+
+.block > label { display: block; margin-bottom: 0.35rem; color: var(--graphite); }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.row input:not([type]) { flex: 1 1 12rem; }
+
+.settings { margin: 0 0 0.85rem; color: var(--graphite); }
+.settings label { display: flex; align-items: center; gap: 0.4rem; }
+
+.field-error { margin: 0.4rem 0 0; color: var(--R); min-height: 0; }
+.field-error:empty { display: none; }
+.status { margin: 0.6rem 0 0; color: var(--graphite); min-height: 1.45em; }
+
+.report dl { margin: 0; display: grid; gap: 0.15rem; }
+.report dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dotted var(--graphite);
+}
+.report dt { color: var(--graphite); }
+.report dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* --- facelet editor ----------------------------------------------------------------------- */
+
+.editor { grid-column: 1 / -1; }
+.editor summary { cursor: pointer; font-size: 1.15rem; font-weight: 600; }
+.editor p { color: var(--graphite); max-width: 40rem; }
+
+.palette { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.palette button {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: var(--c);
+}
+.palette button[aria-checked="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.net {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1.9rem));
+  grid-template-rows: repeat(9, 1.9rem);
+  gap: 2px;
+  margin-bottom: 1rem;
+}
+
+.net button {
+  padding: 0;
+  border-radius: 2px;
+  background: var(--c);
+  border-color: var(--plastic);
+}
+.net button.center { cursor: default; box-shadow: inset 0 0 0 3px var(--plastic); }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tape button { transition: none; }
+}

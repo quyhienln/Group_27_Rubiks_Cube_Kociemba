@@ -1,9 +1,47 @@
 # Rubik's Cube Solver using Kociemba Algorithm
 
-> **Current status: Documentation and architecture bootstrap complete; implementation not started.**
->
-> There is no solver, no executable code, and no user interface in this repository yet.
-> See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the authoritative progress record.
+> **Current status: milestones M1 to M7 implemented (2026-12-03).** A working, tested Two-Phase
+> solver in pure Python with a command line, benchmarks, experiment reports, and a local 3D
+> playback UI. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is verified and what is not.
+
+## Quick start
+
+Requires Python 3.11+ (developed on 3.15). The solver has no runtime dependencies.
+
+```text
+python -m venv .venv
+.venv\Scripts\activate            (Windows)   or   source .venv/bin/activate
+pip install -e ".[dev]"            installs the package, pytest and hypothesis
+
+kociemba build-tables              builds ~6 MB of tables into data/generated/ (about 40 s, once)
+kociemba solve "R U R' U' F2 D L'"
+kociemba solve --facelets UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB --json
+kociemba scramble                  a new random 25-move scramble each run (seed printed to stderr)
+kociemba scramble --seed 7 --random-state
+kociemba solve "R U F" --exhaustive  runs to exhaustion and proves optimality (slow for deep cubes)
+```
+
+`solve` options: `--target N` (stop at N moves, default 22), `--time S` (seconds after the
+first solution, default 5), `--nodes N`, `--json`. Every printed solution has been replayed on
+the input and checked solved. Exit code 2 means invalid input; the message names the violated
+constraint (V1–V5, F1–F3, docs/04) or the bad move token.
+
+**Playback UI:** `python visualization/serve.py`, then open <http://127.0.0.1:8000/>. Scramble,
+solve, and watch the solution; keys: Space play or pause, ← → step, Home / End jump. The server
+keeps one solver process with the tables loaded, so requests answer in milliseconds plus the
+solve itself.
+
+**Tests:**
+
+```text
+pytest                                   fast tiers (about 1 minute)
+pytest -m slow                           table regeneration, parity, large regression corpus
+node --test visualization/frontend/tests/*.test.mjs   browser cube model and playback
+```
+
+**Benchmarks and experiments:** `python -m benchmarks.run_benchmark random-state --limit 100
+--target 22 --time 5`; reports are in [experiments/reports/](experiments/reports/) and
+[benchmarks/results/](benchmarks/results/).
 
 ## What this project is
 
@@ -61,15 +99,14 @@ short (though not necessarily optimal) solutions quickly. Details:
 5. Reproducible benchmarks and controlled experiments.
 6. Optionally, an interactive 3D view that plays back solver output.
 
-## Planned technology stack (provisional)
+## Technology stack
 
 | Area | Choice | Status |
 |---|---|---|
-| Solver and search | Python | Planned primary language ([ADR-0001](docs/decisions/0001-documentation-only-bootstrap.md)) |
-| Hot paths | C++ | Optional; only if profiling justifies it |
-| Visualization | JavaScript / Three.js | Optional; M7 only |
-
-No dependencies are installed and no package manifests exist yet.
+| Solver and search | Python, standard library only | Implemented ([ADR-0001](docs/decisions/0001-documentation-only-bootstrap.md), [ADR-0002](docs/decisions/0002-python-tooling.md)) |
+| Tests | pytest + hypothesis (dev only), node:test for the browser model | Implemented |
+| Hot paths | C++ | Not used: a specialized pure-Python Phase 2 search gave a measured 2.7× instead (M5) |
+| Visualization | Plain HTML/CSS/ES modules, CSS 3D, no build, no CDN | Implemented ([ADR-0005](docs/decisions/0005-visualization-scope.md)) |
 
 ## Repository structure
 
@@ -77,16 +114,17 @@ No dependencies are installed and no package manifests exist yet.
 README.md             This file
 CONTRIBUTING.md       Contribution process and engineering rules (read first)
 PROJECT_STATUS.md     Authoritative progress record
+pyproject.toml        Package and test configuration
 docs/                 Technical documentation (numbered reading order)
-  decisions/          Architecture Decision Records (ADRs)
-src/cube/             (future) cube state, moves, validation
-src/search/           (future) generic search algorithms and heuristics
-src/kociemba/         (future) coordinates, tables, Phase 1/2, solver
-tests/                (future) unit, property, integration, regression tests
-benchmarks/           (future) deterministic datasets and measured results
-experiments/reports/  (future) research experiment reports
-visualization/        (future, optional) 3D playback front end
-data/                 (future) small, versioned reference data
+  decisions/          Architecture Decision Records (ADR-0001 to ADR-0005)
+src/cube/             cube state, moves, validation, facelets, search-problem glue
+src/search/           generic BFS, IDDFS, A*, IDA*, pattern-database builder
+src/kociemba/         coordinates, move and pruning tables, Phase 1/2, solver, CLI
+tests/                unit, property, integration, regression, reference (geometric model)
+benchmarks/           datasets (committed), generator, runner, summarized results
+experiments/          experiment harnesses; reports/ holds X1, X2, X5, M5 reports
+visualization/        serve.py (local server) and frontend/ (3D playback UI)
+data/generated/       table cache, ignored by Git, rebuilt and checksum-verified on demand
 ```
 
 ## Roadmap
@@ -94,13 +132,13 @@ data/                 (future) small, versioned reference data
 | Milestone | Title | Status |
 |---|---|---|
 | M0 | Repository Bootstrap | Complete |
-| M1 | Cube Mathematical Model | Next |
-| M2 | Foundational Search | Not started |
-| M3 | Kociemba Phase 1 | Not started |
-| M4 | Kociemba Phase 2 and integrated solver | Not started |
-| M5 | Optimization and Research | Not started |
-| M6 | Verification and Benchmarking | Not started |
-| M7 | Visualization and Final Presentation (optional UI) | Not started |
+| M1 | Cube Mathematical Model | Complete |
+| M2 | Foundational Search | Complete |
+| M3 | Kociemba Phase 1 | Complete |
+| M4 | Kociemba Phase 2 and integrated solver | Complete |
+| M5 | Optimization and Research | Complete (see PROJECT_STATUS for deferred items) |
+| M6 | Verification and Benchmarking | Complete (single-machine; independent re-run pending) |
+| M7 | Visualization and Final Presentation (optional UI) | Complete (checked in headless Edge) |
 
 Full milestone definitions and exit criteria:
 [docs/10-roadmap-and-milestones.md](docs/10-roadmap-and-milestones.md).
@@ -123,4 +161,5 @@ Full milestone definitions and exit criteria:
 | [11 Team workflow](docs/11-team-workflow.md) | Four-contributor collaboration model |
 | [12 Risks and open questions](docs/12-risks-and-open-questions.md) | Risk register, open decisions |
 | [13 References](docs/13-references.md) | Primary and educational sources |
+| [14 Change impact](docs/14-change-impact.md) | What else a change touches, and which tests catch it |
 
