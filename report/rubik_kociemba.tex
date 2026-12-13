@@ -1,0 +1,1782 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T5,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\twist}{\mathrm{twist}}
+\newcommand{\flip}{\mathrm{flip}}
+\newcommand{\slicec}{\mathrm{slice}}
+\newcommand{\Mone}{\mathcal{M}_1}
+\newcommand{\Mtwo}{\mathcal{M}_2}
+\newcommand{\cube}{$3\times3\times3$}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\title{Mathematical Foundations of Heuristic Search:\\
+Kociemba's Two-Phase Algorithm for the \cube{} Rubik's Cube}
+\author{Group 27\\[6pt]
+{\fontencoding{T5}\selectfont\normalsize
+\begin{tabular}{@{}ll@{}}
+Nguyễn Trọng Phúc Anh & 202516522 \\
+Dương Minh Quốc & 202516616 \\
+Lê Ngọc Quý Hiển & 202516556 \\
+Nguyễn Vũ Tuệ Khang & 202516571 \\
+\end{tabular}}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Kociemba's two-phase algorithm solves the Rubik's Cube by splitting the search at the subgroup
+$G_1=\langle U,D,R^2,L^2,F^2,B^2\rangle$. In this report we treat the algorithm as a problem in
+heuristic search. We first set up the group theory it relies on: the order of the cube group, the
+parity and orientation invariants, and a characterization of $G_1$ by three conditions that can be
+read directly off a state. From this we derive the coordinates used in each phase, show that the
+pruning-table heuristics are admissible, and prove that the refinement loop returns an optimal
+solution whenever it is allowed to run to completion. We then describe our pure-Python
+implementation and evaluate it on 1,000 uniformly random states. With the default settings (stop
+at 22 moves, or 5\,s after the first solution), every returned solution was valid, the mean length
+was 21.63 moves, 998 or 999 of the 1,000 states reached the 22-move target depending on the run,
+and the median solve time was between 151 and 195\,ms. Four smaller experiments look at the choice
+of search algorithm, the effect of move pruning, a specialized Phase 2 search, and how solution
+length depends on the time budget.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+\subsection{Motivation}
+
+The \cube{} Rubik's Cube has about $4.3\times10^{19}$ reachable states
+(Theorem~\ref{thm:g0}). Listing them is out of the question, so a solver that wants short
+solutions has to search, and the search has to be guided. This is why the cube keeps coming back
+in the AI literature, from Korf's optimal solver built on pattern databases~\cite{korf97} to the
+learned value function of DeepCubeA~\cite{deepcubea}.
+
+The cube is also a group, and the better solvers use that. Kociemba's two-phase
+algorithm~\cite{kociemba} is the clearest example we know of. It picks a subgroup $G_1$ and solves
+the cube in two steps: first bring the cube into $G_1$ using all 18 face turns, then finish inside
+$G_1$ using only the 10 turns that keep the cube there. Phase~1 works, in effect, on about
+$2.2\times10^{9}$ cosets of $G_1$ instead of $4.3\times10^{19}$ states, and Phase~2 works in a
+group of about $1.95\times10^{10}$ elements with a reduced move set. Both phases run IDA* with
+lower bounds read from precomputed tables, and once a first solution is found the search keeps
+going and looks for shorter ones. Every position can be solved in at most 20
+moves~\cite{rokicki}, so in practice the aim is to get close to that number quickly.
+
+We chose the topic for three reasons. The state space is far too large for uninformed search, so
+the heuristic really matters. The heuristics come out of the algebra in a direct way, which ties
+the group theory and the search together. And a solver is easy to measure (solution length,
+running time, memory), so the theory can be checked against numbers.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+  \item A self-contained account of the group theory behind the algorithm: the order of the cube
+    group $G_0$ with a constructive proof of reachability, and a characterization of $G_1$
+    (Sections~\ref{sec:conventions} and~\ref{sec:groups}).
+  \item The two-phase algorithm written as two search problems, with admissibility proofs for both
+    heuristics and a proof that the refinement loop is optimal when it runs to exhaustion
+    (Sections~\ref{sec:phase1} to~\ref{sec:integration}).
+  \item A pure-Python implementation with a generic search module, cached and checksummed move and
+    pruning tables, a specialized Phase~2 search, a command-line tool and a small browser-based
+    playback view (Section~\ref{sec:impl}).
+  \item An evaluation on 1,000 uniformly random states and 100 random 25-move scrambles, and four
+    experiments that isolate individual design decisions (Section~\ref{sec:experiments}).
+\end{enumerate}
+
+\subsection{Scope}
+
+We work with the standard \cube{} cube and count moves in the half-turn metric (HTM), where each
+of the 18 moves $U, U', U2, \dots, B, B', B2$ costs one. We do not attempt provably optimal solving
+of random states in the sense of Korf~\cite{korf97}, we do not reproduce the proof that God's
+number is 20~\cite{rokicki}, and learning-based solvers appear only for comparison. Other puzzles
+such as the $2\times2\times2$ and $4\times4\times4$ cubes are outside the scope.
+
+\subsection{Organization}
+
+Section~\ref{sec:search} states the cube as a search problem and recalls IDA* and admissible
+heuristics. Section~\ref{sec:related} reviews related work. Section~\ref{sec:conventions} fixes
+colours, slot names and the definitions of corner twist and edge flip, and
+Section~\ref{sec:groups} develops the groups $G_0$ and $G_1$. Sections~\ref{sec:phase1}
+and~\ref{sec:phase2} cover the two phases, and Section~\ref{sec:integration} joins them.
+Section~\ref{sec:impl} describes the implementation, Section~\ref{sec:experiments} the
+experiments, and Section~\ref{sec:conclusion} concludes.
+
+%=====================================================================
+\section{The Cube as a Search Problem}\label{sec:search}
+%=====================================================================
+
+\subsection{Problem formulation}
+
+Solving the cube means finding a shortest move sequence from the scrambled state to the solved
+state, which is a shortest-path problem in an implicit graph. The two-phase algorithm solves two
+such problems one after the other. Table~\ref{tab:problems} summarizes them; the details are in
+Sections~\ref{sec:conventions} to~\ref{sec:phase2}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}p{2.3cm}p{5.6cm}p{5.6cm}@{}}
+\toprule
+ & Phase 1 & Phase 2 \\
+\midrule
+State space & coordinate triples $(\twist,\flip,\slicec)$: $2{,}217{,}093{,}120$ values, one per coset of $G_1$ & the subgroup $G_1$: $19{,}508{,}428{,}800$ elements \\
+Initial state & the scrambled state $s_{\mathrm{start}}\in G_0$ & the state $s_1\in G_1$ reached by Phase 1 \\
+Actions & the 18 moves of $\Mone$ & the 10 moves of $\Mtwo$ \\
+Step cost & 1 per move & 1 per move \\
+Goal & $(0,0,0)$, i.e.\ membership in $G_1$ & $(\mathrm{cp},\mathrm{ud},\mathrm{me})=(0,0,0)$, the solved state \\
+Heuristic & $h_1$ (Section~\ref{sec:phase1}) & $h_2$ (Section~\ref{sec:phase2}) \\
+\bottomrule
+\end{tabular}
+\caption{The two search problems solved by the two-phase algorithm.}
+\label{tab:problems}
+\end{table}
+
+For a state $s$ let $h^*(s)$ be the true number of moves from $s$ to the nearest goal state. A
+heuristic $h$ is \emph{admissible} if $h(s)\le h^*(s)$ for every state $s$; in particular $h=0$
+on goal states.
+
+Uninformed search fails quickly here. Even with the move-pruning rules of
+Section~\ref{sec:movepruning}, the number of move sequences of length $d$ grows roughly like
+$13.35^{d}$, so length 18 already gives about $1.8\times10^{20}$ sequences. A*~\cite{rn} would
+expand far fewer nodes, but it keeps every generated node in memory, and that does not scale to
+a state space of this size. IDA* keeps only the current path.
+
+\subsection{The IDA* algorithm}
+
+Iterative Deepening A* (IDA*)~\cite{korf85} is the search used in both phases. For a node reached
+by a move sequence of length $g$ and ending in state $s$, let $f=g+h(s)$, where $h$ is admissible.
+IDA* works as follows.
+\begin{enumerate}
+  \item Set the threshold $T\gets h(s_{\mathrm{start}})$.
+  \item Run a depth-first search from $s_{\mathrm{start}}$ and cut off every node with $f>T$.
+  \item If a goal is reached, return the path. Otherwise set $T$ to the smallest $f$ that exceeded
+    the old threshold and go back to step 2. With unit move costs the new threshold is at least
+    $T+1$, but it can be larger.
+\end{enumerate}
+Like A*, IDA* returns an optimal solution when $h$ is admissible
+(Theorem~\ref{thm:dominance}). Unlike A*, it only stores the current path, so its memory is linear
+in the depth. In our solver the only large data structures are the precomputed move and pruning
+tables (Section~\ref{sec:tables}).
+
+\subsection{Why a stronger admissible heuristic helps}
+
+A node of the search tree is a move sequence starting at $s_{\mathrm{start}}$; $g$ is its length
+and $f=g+h$ is evaluated at the state it reaches. Let $C=h^*(s_{\mathrm{start}})$ be the optimal
+solution length. For an integer threshold $T$, let $V_h(T)$ be the set of nodes $n$ such that every
+prefix of $n$ (including $n$ itself) satisfies $g+h\le T$. The iteration with threshold $T$ only
+expands nodes of $V_h(T)$, so $|V_h(T)|$ bounds its work.
+
+\begin{theorem}[Dominance]\label{thm:dominance}
+Let $h_a,h_b$ be admissible heuristics with $h_a(s)\le h_b(s)$ for every state $s$ (we say $h_b$
+dominates $h_a$). Then:
+\begin{enumerate}
+  \item IDA* with either heuristic returns a solution of optimal length $C$;
+  \item $V_{h_b}(T)\subseteq V_{h_a}(T)$ for every threshold $T$;
+  \item the worst-case bound $W_h=\sum_{T=h(s_{\mathrm{start}})}^{C}|V_h(T)|$ on the total number
+    of expanded nodes satisfies $W_{h_b}\le W_{h_a}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Let $h$ be admissible. A goal node has $f=g\ge C$, so no goal is accepted while $T<C$. We
+show that the threshold never jumps over $C$. Take an optimal path $n_0,n_1,\dots,n_C$. Every
+suffix of an optimal path is optimal, so $h^*(n_i)=C-i$ and
+\[
+  f(n_i)=i+h(n_i)\le i+h^*(n_i)=C .
+\]
+The first threshold is $h(s_{\mathrm{start}})\le C$. Suppose an iteration with threshold $T<C$
+ends without a solution. Not every node of the path can satisfy $f\le T$, since then $n_C$ would
+be reached and accepted with $g=C>T$, which is impossible. Let $n_j$ be the first node on the
+path with $f(n_j)>T$. Its predecessors all have $f\le T$ and none of them is a goal, so $n_j$ is
+generated, and the next threshold is at most $f(n_j)\le C$. Thresholds strictly increase, so after
+finitely many iterations the threshold equals $C$. In that iteration the whole optimal path passes
+the cut-off, so a goal is found, and any goal accepted at threshold $C$ has $C\le g\le T=C$.
+
+(2) Let $n\in V_{h_b}(T)$. For every prefix $n'$ of $n$,
+$g(n')+h_a(n')\le g(n')+h_b(n')\le T$, so $n\in V_{h_a}(T)$.
+
+(3) With heuristic $h$, IDA* uses integer thresholds between $h(s_{\mathrm{start}})$ and $C$, each
+at most once, so it expands at most $W_h$ nodes. Since $h_b(s_{\mathrm{start}})\ge
+h_a(s_{\mathrm{start}})$, the sum for $h_b$ has no more terms than the sum for $h_a$, and by (2)
+each of its terms is no larger.
+\end{proof}
+
+\begin{remark}
+Part (3) compares worst-case bounds, not exact node counts. The real count also depends on the
+move order and on which thresholds IDA* happens to skip, so on a single instance a weaker
+heuristic can occasionally be luckier. The proof of (1) also assumes that the search does not
+throw away every optimal path. The move-pruning rules of Section~\ref{sec:movepruning} only remove
+sequences that have an equivalent sequence of the same length or shorter that is kept, so this
+holds in our solver.
+\end{remark}
+
+\begin{corollary}[Maximum of heuristics]\label{cor:max}
+If $h_a,h_b$ are admissible, then $h=\max\{h_a,h_b\}$ is admissible and dominates both.
+\end{corollary}
+
+\begin{proof}
+From $h_a\le h^*$ and $h_b\le h^*$ we get $\max\{h_a,h_b\}\le h^*$, and clearly $h\ge h_a$ and
+$h\ge h_b$. Theorem~\ref{thm:dominance} applies to the pairs $(h_a,h)$ and $(h_b,h)$.
+\end{proof}
+
+\begin{remark}
+The bound $h\le h^*$ cannot be dropped: if $h(n)>h^*(n)$ for a node on every optimal path, those
+paths are cut off and the optimal solution is lost. So the best heuristic is the largest one that
+stays below $h^*$ and is still cheap to evaluate. The heuristics $h_1=\max\{d_{TS},d_{FS}\}$ and
+$h_2=\max\{d_{CS},d_{US}\}$ used below have this form and cost two table lookups per node.
+\end{remark}
+
+%=====================================================================
+\section{Related Work}\label{sec:related}
+%=====================================================================
+
+\paragraph{Subgroup methods.} Thistlethwaite~\cite{thistlethwaite} solved the cube through a chain
+of four nested subgroups, $G_0\supset G_1\supset G_2\supset G_3\supset\{e\}$, where each stage
+only uses moves that keep the cube in the current subgroup and is small enough to solve by table
+lookup. His method needed at most 52 moves, later lowered to 45. Kociemba~\cite{kociemba}
+shortened the chain to two stages around a larger intermediate group, which makes each stage
+large enough that it has to be searched rather than looked up, but small enough that IDA* with
+good pruning tables handles it in a fraction of a second. Letting the search continue past the
+first solution brings the length down to about 20 to 22 moves. Our report follows this line.
+
+\paragraph{Optimal solvers and God's number.} Korf~\cite{korf97} found the first optimal solutions
+of random cube states using IDA* with pattern databases, lookup tables that store exact distances
+for a subset of the cubies. With the hardware of the time this was slow, and he solved only ten
+random instances. Upper bounds on the worst case came down over the years: Kunkle and
+Cooperman~\cite{kunkle} showed that 26 moves always suffice, and Rokicki, Kociemba, Davidson and
+Dethridge~\cite{rokicki} proved that 20 moves suffice, which is optimal since some positions need
+20. Their proof splits $G_0$ into the $2{,}217{,}093{,}120$ cosets of the same subgroup $G_1$ used
+here (Remark~\ref{rem:index}), reduces that number using the symmetries of the cube, and solves
+each remaining coset with a two-phase style search. Optimal solvers are the reference against
+which the quality of two-phase solutions is judged, but they are much slower on typical inputs and
+are not what we build.
+
+\paragraph{Learning-based solvers.} DeepCubeA~\cite{deepcubea} learns a cost-to-go function with a
+deep neural network trained by approximate value iteration, and uses it inside a weighted A*
+search. It solved all 1,000 random test states it was evaluated on and found a shortest solution
+for about 60\% of them, without any hand-made heuristic. The learned function is not guaranteed to
+be admissible, so there is no optimality guarantee, and training takes a lot of GPU time.
+Kociemba's algorithm, by contrast, needs no training, is deterministic, and gives an optimality
+proof when it is allowed to finish (Proposition~\ref{prop:exhaust}). We do not compare the two
+experimentally.
+
+\paragraph{Background.} For heuristic search in general we follow Russell and
+Norvig~\cite{rn}, and for IDA* the original paper by Korf~\cite{korf85}.
+
+%=====================================================================
+\section{Colour Conventions, Slots and Piece Orientation}\label{sec:conventions}
+%=====================================================================
+
+\subsection{Orientation of the cube and colour ranks}
+
+We hold the cube with white on top and red in front, so the six centres are: U (up) white, D
+(down) yellow, F (front) red, B (back) orange, L (left) green, R (right) blue. Face turns do not
+move the centres, so the centres fix the frame of reference.
+
+\begin{definition}[Colour rank]
+Each colour, and the face of the centre with that colour, gets a rank in $\{1,2,3\}$, the same for
+opposite faces:
+rank 1 for white and yellow (faces U, D),
+rank 2 for red and orange (faces F, B),
+rank 3 for green and blue (faces L, R).
+\end{definition}
+
+Every corner piece has three stickers of the three different ranks, and every edge piece has two
+stickers of two different ranks.
+
+We number the slots as in Kociemba's reference implementation, which our code also follows. The
+corner slots $0,\dots,7$ are URF, UFL, ULB, UBR, DFR, DLF, DBL, DRB, and the edge slots
+$0,\dots,11$ are UR, UF, UL, UB, DR, DF, DL, DB, FR, FL, BL, BR. The last four edge slots form the
+middle layer. Throughout, $\twist(c)$ and $\flip(e)$ are indexed by slots: they describe the piece
+that currently sits in corner slot $c$ or edge slot $e$.
+
+\subsection{Corner twist and edge flip}
+
+\begin{definition}[Corner twist, $\twist\in\{0,1,2\}$]
+Look at a corner slot from outside the cube, along the axis through the centre of the cube and
+that corner.
+\begin{itemize}
+  \item $\twist=0$: the rank-1 sticker (white or yellow) of the piece lies on the U or D face.
+  \item $\twist=1$: the piece is turned $120^\circ$ clockwise from the $\twist=0$ position, so the
+    rank-1 sticker sits one step clockwise from the U/D face.
+  \item $\twist=2$: the piece is turned $120^\circ$ counter-clockwise from the $\twist=0$ position.
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Edge flip, $\flip\in\{0,1\}$]
+For an edge piece, let $X_0\ne Y_0$ be the ranks of its two stickers and $X_1\ne Y_1$ the ranks of
+the faces those two stickers currently lie on (in the same order). Then
+\[
+  \flip=\begin{cases}
+    0 & \text{if } (X_0-Y_0)(X_1-Y_1)>0 \quad\text{(the lower-rank sticker is on the lower-rank face)},\\
+    1 & \text{if } (X_0-Y_0)(X_1-Y_1)<0 .
+  \end{cases}
+\]
+\end{definition}
+
+\begin{remark}[Effect of face turns on orientation]\label{rem:orient}
+With these ranks one checks directly on the stickers (and we confirmed it with the cubie model of
+Section~\ref{sec:impl}):
+\begin{itemize}
+  \item a quarter turn of U or D changes no twist and no flip;
+  \item a quarter turn of R, L, F or B changes the twists of its four corners by $+1,+2,+1,+2
+    \pmod 3$ in alternating order (for R: URF $+2$, UBR $+1$, DRB $+2$, DFR $+1$);
+  \item a quarter turn of F or B flips the four edges of that face, and quarter turns of U, D, R, L
+    flip no edge.
+\end{itemize}
+A half turn is two equal quarter turns, so the twist changes cancel ($+1$ and $+2$ add up to
+$0\bmod 3$ on each corner) and every edge is flipped twice or not at all. Hence the generators of
+$G_1$ introduced below (quarter turns of U and D, half turns of R, L, F, B) preserve all twists and
+flips. This is the same convention as Kociemba's: F and B are the turns that flip edges.
+\end{remark}
+
+%=====================================================================
+\section{The Group $G_0$ and the Subgroup $G_1$}\label{sec:groups}
+%=====================================================================
+
+\subsection{Permutations, move sequences and the cube group $G_0$}
+
+We compose permutations and move sequences from left to right: in a product $A\cdot B$, first $A$
+is applied and then $B$. In cycle notation, $(a_1\,a_2\,\dots\,a_n)$ means that the piece in slot
+$a_1$ moves to slot $a_2$, the piece in $a_2$ moves to $a_3$, and so on, with the piece in $a_n$
+moving to $a_1$.
+
+\begin{definition}[Cycles, transpositions and parity]
+An $n$-cycle $(a_1\,a_2\,\dots\,a_n)$ sends $a_1\mapsto a_2,\dots,a_{n-1}\mapsto a_n,
+a_n\mapsto a_1$ and fixes everything else. Every permutation is a product of disjoint cycles, and
+every $n$-cycle is a product of $n-1$ transpositions:
+\[
+  (a_1\,a_2\,\dots\,a_n)=(a_1\,a_2)(a_1\,a_3)\cdots(a_1\,a_n).
+\]
+A permutation can be written as a product of transpositions in many ways, but the parity of the
+number $k$ of factors is always the same. The sign of $\pi$ is $\sgn(\pi)=(-1)^k$: $+1$ for even
+permutations and $-1$ for odd ones.
+\end{definition}
+
+\begin{remark}[Non-commutativity, conjugates and commutators]
+Disjoint transpositions commute, but overlapping ones usually do not: with left-to-right
+composition, $(1\,2)(1\,3)=(1\,2\,3)$ while $(1\,3)(1\,2)=(1\,3\,2)$. Move sequences on the cube
+do not commute either, so in general $(A_1A_2\cdots A_n)^2\ne A_1^2A_2^2\cdots A_n^2$. Two
+constructions are used all the time in cube theory.
+\begin{itemize}
+  \item \emph{Conjugation} $g\,\alpha\,g^{-1}$: a setup sequence $g$ moves pieces into place,
+    $\alpha$ acts, and $g^{-1}$ undoes the setup. The result acts like $\alpha$ on a different set
+    of slots, with the same cycle structure and parity.
+  \item \emph{Commutator} $[x,y]=x\,y\,x^{-1}\,y^{-1}$: it is the identity exactly when $x$ and $y$
+    commute. When $x$ and $y$ share only a few pieces, $[x,y]$ only affects those few pieces and
+    leaves the rest of the cube alone.
+\end{itemize}
+\end{remark}
+
+Let $\mathcal{B}=\{U,D,L,R,F,B\}$ be the six clockwise quarter turns (clockwise when looking at
+the face from outside) and let $\mathcal{B}^*$ be the set of all finite sequences of these moves,
+including the empty sequence $e$. We view the cube as 8 corner cubies and 12 edge cubies that move
+around the 6 fixed centres; each move sequence permutes the cubies among the slots and changes
+their orientations. Two sequences $x,y\in\mathcal{B}^*$ are \emph{equivalent}, $x\sim y$, if
+applying them to the solved cube gives the same position and orientation of every sticker.
+
+\begin{example}[Permutations of single moves]\label{ex:perms}
+With the slot names of Section~\ref{sec:conventions}:
+\begin{enumerate}
+  \item A clockwise quarter turn F moves four edges and four corners:
+    \[ F=(\mathrm{UF}\ \mathrm{FR}\ \mathrm{DF}\ \mathrm{FL})(\mathrm{URF}\ \mathrm{DFR}\ \mathrm{DLF}\ \mathrm{UFL}). \]
+  \item The two cycles are disjoint and commute, so $F^2$ squares each of them:
+    \[ F^2=(\mathrm{UF}\ \mathrm{DF})(\mathrm{FR}\ \mathrm{FL})(\mathrm{URF}\ \mathrm{DLF})(\mathrm{DFR}\ \mathrm{UFL}). \]
+  \item In the same way $R^2=(\mathrm{UR}\ \mathrm{DR})(\mathrm{FR}\ \mathrm{BR})(\mathrm{URF}\ \mathrm{DRB})(\mathrm{UBR}\ \mathrm{DFR})$.
+    The half turns $F^2$ and $R^2$ share the pieces FR, URF and DFR and do not commute. Following
+    every cubie through $F^2$ and then $R^2$ gives
+    \[ F^2R^2=(\mathrm{UR}\ \mathrm{DR})(\mathrm{UF}\ \mathrm{DF})(\mathrm{FR}\ \mathrm{FL}\ \mathrm{BR})(\mathrm{URF}\ \mathrm{DLF}\ \mathrm{DRB})(\mathrm{UFL}\ \mathrm{UBR}\ \mathrm{DFR}). \]
+\end{enumerate}
+\end{example}
+
+\begin{definition}[The group $G_0$]
+Let $G_0=\mathcal{B}^*/{\sim}$ with the operation $[x]\cdot[y]=[xy]$ (do $x$, then $y$). The
+operation is well defined, and
+\begin{enumerate}
+  \item it is associative: $([x][y])[z]=[x]([y][z])$;
+  \item $[e]$ is the identity: $[x][e]=[e][x]=[x]$;
+  \item every $[x]$ has an inverse $[x^{-1}]$, obtained by reversing $x$ and replacing each turn
+    by its inverse, with $[x][x^{-1}]=[x^{-1}][x]=[e]$.
+\end{enumerate}
+So $(G_0,\cdot)$ is a group, the \emph{cube group}.
+\end{definition}
+
+Let $S_n$ be the symmetric group on $n$ elements and $A_n\le S_n$ the alternating group of even
+permutations. We use $A_{12}$ for even permutations of the 12 edges and $A_8$ for even
+permutations of the 8 corners.
+
+\begin{proposition}\label{prop:an}
+For $n\ge2$, $|A_n|=n!/2$.
+\end{proposition}
+
+\begin{proof}
+Let $E_n$ and $O_n$ be the sets of even and odd permutations in $S_n$. They partition $S_n$, so
+$|E_n|+|O_n|=n!$. Fix the transposition $\tau=(1\,2)$ and let $\phi(\pi)=\pi\cdot\tau$. The map
+$\phi$ is its own inverse, so it is a bijection of $S_n$, and
+$\sgn(\phi(\pi))=-\sgn(\pi)$. Hence $\phi$ maps $E_n$ bijectively onto $O_n$, so
+$|E_n|=|O_n|=n!/2$.
+\end{proof}
+
+\begin{lemma}\label{lem:3cycles}
+For $n\ge3$, $A_n$ is generated by its 3-cycles. In particular $A_{12}$ is generated by the edge
+3-cycles and $A_8$ by the corner 3-cycles.
+\end{lemma}
+
+\begin{proof}
+Each 3-cycle $(a\,b\,c)=(a\,b)(a\,c)$ is even, so the 3-cycles generate a subgroup of $A_n$.
+Conversely, write an even permutation $\pi\ne\mathrm{id}$ as a product of an even number of
+transpositions and group them in consecutive pairs $(a\,b)(c\,d)$.
+\begin{itemize}
+  \item If $\{a,b\}=\{c,d\}$, the pair is the identity and can be dropped.
+  \item If the two transpositions share one element, after relabelling the pair is $(a\,b)(a\,c)$,
+    which is the 3-cycle $(a\,b\,c)$.
+  \item If they are disjoint, inserting $(b\,c)(b\,c)=\mathrm{id}$ gives
+    $(a\,b)(c\,d)=(a\,b)(b\,c)\cdot(b\,c)(c\,d)=(a\,c\,b)(b\,d\,c)$, a product of two 3-cycles.
+\end{itemize}
+So every even permutation is a product of 3-cycles.
+\end{proof}
+
+\begin{proposition}[Orientation invariants]\label{prop:inv}
+Every state in $G_0$ satisfies
+\[
+  \sum_{c=0}^{7}\twist(c)\equiv0\pmod3,\qquad \sum_{e=0}^{11}\flip(e)\equiv0\pmod2.
+\]
+\end{proposition}
+
+\begin{proof}
+See the necessity part of the proof of Theorem~\ref{thm:g0}.
+\end{proof}
+
+\begin{proposition}\label{prop:bij}
+Let $\Omega$ be the set of states reachable from the solved cube. The map $f:G_0\to\Omega$ that
+sends $[x]$ to the state obtained by applying $x$ to the solved cube is a bijection.
+\end{proposition}
+
+\begin{proof}
+It is well defined and injective because $f([x_1])=f([x_2])$ means exactly $x_1\sim x_2$, i.e.\
+$[x_1]=[x_2]$. It is surjective because every $s\in\Omega$ is reached by some sequence $x$.
+\end{proof}
+
+From now on we identify each element of $G_0$ with the state it produces.
+
+\begin{theorem}[Reachable states and the order of $G_0$]\label{thm:g0}
+A configuration given by a corner permutation $\sigma\in S_8$, an edge permutation $\tau\in S_{12}$,
+twists $\twist(c)\in\{0,1,2\}$ for $c=0,\dots,7$ and flips $\flip(e)\in\{0,1\}$ for
+$e=0,\dots,11$ is reachable from the solved state if and only if
+\begin{enumerate}
+  \item $\sgn(\sigma)=\sgn(\tau)$,
+  \item $\sum_{c=0}^{7}\twist(c)\equiv0\pmod3$, and
+  \item $\sum_{e=0}^{11}\flip(e)\equiv0\pmod2$.
+\end{enumerate}
+Consequently
+\[
+  |G_0|=\frac{8!\cdot12!\cdot3^7\cdot2^{11}}{2}=8!\cdot12!\cdot3^7\cdot2^{10}
+  =43{,}252{,}003{,}274{,}489{,}856{,}000.
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{Necessity.} The solved state satisfies all three conditions. A quarter turn is a 4-cycle on
+corners and a 4-cycle on edges; both are odd, so the turn changes $\sgn(\sigma)$ and $\sgn(\tau)$
+together and keeps them equal. By Remark~\ref{rem:orient}, a turn of U or D changes no twist, and a
+turn of R, L, F or B changes two twists by $+1$ and two by $+2$, a total change of $6\equiv0\pmod 3$.
+A turn of U, D, R or L changes no flip, and a turn of F or B flips four edges, a total change of
+$4\equiv0\pmod2$. By induction on the length of the sequence, every state of $G_0$ satisfies the
+three conditions.
+
+\emph{Sufficiency.} Let $s$ satisfy the three conditions. We build a sequence $M$ that takes $s$ to
+the solved state.
+\begin{enumerate}
+  \item \emph{Fix the parity.} If $\sigma$ and $\tau$ are both odd, apply one turn F. It
+    multiplies both signs by $-1$, so afterwards $\sigma\in A_8$ and $\tau\in A_{12}$, and the
+    orientation sums are still $0$.
+  \item \emph{Place the corners.} Since $\sigma\in A_8$, $\sigma^{-1}$ is a product of corner
+    3-cycles (Lemma~\ref{lem:3cycles}). A pure corner 3-cycle exists in $G_0$, for example
+    \[ A_{\mathrm{perm}}=R'\,F\,R'\,B2\,R\,F'\,R'\,B2\,R2, \]
+    which cycles the corners URF, ULB, UBR and changes nothing else, orientations included. Face
+    turns can bring any three corner slots to the positions URF, ULB, UBR, so conjugates
+    $g\,A_{\mathrm{perm}}\,g^{-1}$ give every corner 3-cycle, and all 8 corners can be placed.
+  \item \emph{Place the edges.} In the same way $\tau^{-1}$ is a product of edge 3-cycles. A pure
+    edge 3-cycle is
+    \[ E_{\mathrm{perm}}=R\,U'\,R\,U\,R\,U\,R\,U'\,R'\,U'\,R2, \]
+    which cycles UR, UF, UL and changes nothing else. Its conjugates place all 12 edges without
+    moving the corners.
+  \item \emph{Twist the corners.} Now every piece is in its own slot and only orientations may be
+    wrong. Let $x=(R'D'RD)^2$ and
+    \[ C_{\mathrm{twist}}=[x,U]=(R'D'RD)^2\,U\,(D'R'DR)^2\,U'. \]
+    Inside the U layer, $x$ only touches the corner in slot URF, which it twists by $+2$; outside
+    the U layer it twists three D-layer corners and cycles the edges DR, DB, FR. The turn U only
+    moves U-layer pieces, so $x^{-1}$ undoes everything $x$ did outside the U layer. What is left is
+    a pure twist of two corners in opposite directions: URF by $+2$ and UBR by $+1$, with every
+    other piece unchanged in position and orientation. (We checked this, and the other sequences
+    in this proof, with the cubie model of Section~\ref{sec:impl}; the script is listed in
+    Appendix~\ref{app:repro}.) Conjugating by a $g\in G_0$ that carries the slots URF and UBR to a
+    chosen pair $(c,\mathrm{DRB})$, and using the power $k\in\{1,2\}$, the element
+    $g\,C_{\mathrm{twist}}^{k}\,g^{-1}$ adds $2k$ to $\twist(c)$ and $k$ to $\twist(\mathrm{DRB})$
+    and changes nothing else. Such $g$ exist because the corner 3-cycles generate $A_8$, which is
+    2-transitive. Choosing $k$ for $c=0,1,\dots,6$ in turn makes these seven twists $0$; the sum
+    condition then forces $\twist(\mathrm{DRB})\equiv0$ as well.
+  \item \emph{Flip the edges.} Let
+    \[ C_{\mathrm{flip}}=R'\,L\,F\,R'\,L\,D\,R'\,L\,B2\,R\,L'\,D\,R\,L'\,F\,R\,L'\,U2. \]
+    This is the face-turn form of the slice algorithm $M'\,U\,M'\,U\,M'\,U2\,M\,U\,M\,U\,M\,U2$,
+    where $M$ is the middle-layer turn in the direction of L; writing $M'$ as $R'L$ turns the
+    whole cube, which is why the later face letters change. It flips exactly the two edges UF and
+    UB and changes nothing else. Conjugating by $g$ that carries UF, UB to any two edge slots
+    flips any two edges in place. By condition 3 the number of flipped edges is even, so they can
+    be fixed in pairs.
+\end{enumerate}
+After these steps $s\cdot M=[e]$, so $s=[M^{-1}]\in G_0$.
+
+\emph{Counting.} Choose $\sigma\in S_8$ in $8!$ ways and $\tau\in S_{12}$ with the matching sign in
+$12!/2$ ways; choose $\twist(0),\dots,\twist(6)$ freely in $3^7$ ways, which fixes $\twist(7)$, and
+$\flip(0),\dots,\flip(10)$ in $2^{11}$ ways, which fixes $\flip(11)$. The product is
+$8!\cdot12!\cdot3^7\cdot2^{11}/2$.
+\end{proof}
+
+This result is often called the second fundamental theorem of cube theory~\cite{joyner}.
+
+\subsection{The subgroup $G_1$ and its characterization}
+
+The \emph{middle layer} (UD-slice) consists of the four edge slots between the U and D layers, FR,
+FL, BL, BR. The four \emph{middle-layer edges} are the edge pieces whose stickers have ranks
+$\{2,3\}$, i.e.\ the ones with neither white nor yellow.
+
+\begin{definition}[The subgroup $G_1$]
+Let $\mathcal{B}_1=\{U,D,L2,R2,F2,B2\}$, where $X2=X\cdot X$ is a half turn. The set
+\[ G_1=\langle U,D,L2,R2,F2,B2\rangle\subseteq G_0 \]
+of all products of these generators and their inverses is a subgroup of $G_0$.
+\end{definition}
+
+\begin{theorem}[Characterization of $G_1$]\label{thm:g1}
+A state $s\in G_0$ lies in $G_1$ if and only if
+\begin{enumerate}
+  \item $\twist(c)=0$ for every corner slot $c$,
+  \item $\flip(e)=0$ for every edge slot $e$, and
+  \item the four middle-layer edges are in the four middle-layer slots, in any order.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{($\Rightarrow$)} Each generator in $\mathcal{B}_1$ keeps all twists and flips at $0$
+(Remark~\ref{rem:orient}) and never moves a middle-layer edge out of the middle layer or a U/D edge
+into it. So every product of generators satisfies the three conditions.
+
+\emph{($\Leftarrow$)} Let $H\subseteq G_0$ be the set of states satisfying the three conditions.
+\begin{itemize}
+  \item By the first part, $G_1\subseteq H$.
+  \item A state in $H$ has all orientations $0$, so it is determined by the permutation $\sigma$ of
+    the corners ($8!$ choices), the permutation $\tau_{UD}$ of the 8 U/D edges ($8!$) and the
+    permutation $\tau_M$ of the 4 middle-layer edges ($4!$). Since $H\subseteq G_0$, the parity
+    condition $\sgn(\sigma)=\sgn(\tau)=\sgn(\tau_{UD})\sgn(\tau_M)$ holds, and it cuts the number of
+    choices in half:
+    \[ |H|\le\frac{8!\cdot8!\cdot4!}{2}=19{,}508{,}428{,}800. \]
+  \item Elements of $G_1$ have trivial orientation, so $G_1$ is faithfully described as a
+    permutation group on the cubie stickers. We computed its order with the Schreier--Sims
+    algorithm as implemented in SymPy~\cite{sympy,holt}, encoding each generator as a permutation
+    of the 24 corner stickers and 24 edge stickers:
+    \[ |G_1|=19{,}508{,}428{,}800=\frac{8!\cdot8!\cdot4!}{2}. \]
+    The same computation with the six quarter turns as generators returns
+    $43{,}252{,}003{,}274{,}489{,}856{,}000$, which agrees with Theorem~\ref{thm:g0}. A purely
+    theoretical proof is also standard: one exhibits pure 3-cycles of corners, of U/D edges and of
+    middle-layer edges inside $G_1$, together with an element of the right mixed parity. We do not
+    write it out here.
+\end{itemize}
+So $G_1\subseteq H$ and $|G_1|\ge|H|$, and since both are finite, $G_1=H$.
+\end{proof}
+
+\begin{proposition}[Phase 1 always succeeds]
+Every $s\in G_0$ can be taken into $G_1$: if $s=[x]$ then $s\cdot[x^{-1}]=[e]\in G_1$. Kociemba's
+algorithm splits the solution into a path from $s$ into $G_1$ (Phase 1) and a path from there to
+$[e]$ inside $G_1$ (Phase 2).
+\end{proposition}
+
+\begin{proposition}[Phase 2 always succeeds]\label{prop:p2}
+For every $s\in G_1$ there is a sequence of moves from
+$\Mtwo=\{U,U',U2,D,D',D2,L2,R2,F2,B2\}$ that takes $s$ to $[e]$. Indeed, $s\in G_1$ is a product of
+generators in $\mathcal{B}_1$; its inverse is a product of the same generators and their inverses,
+and since $(L2)^{-1}=L2$ and likewise for R2, F2, B2, all these factors lie in $\Mtwo$. So Phase 2
+always has a solution and IDA* in Phase 2 terminates.
+\end{proposition}
+
+\begin{remark}[Index of $G_1$]\label{rem:index}
+\[
+  [G_0:G_1]=\frac{|G_0|}{|G_1|}=\frac{8!\cdot12!\cdot3^7\cdot2^{10}}{8!\cdot8!\cdot4!/2}
+  =3^7\cdot2^{11}\cdot\binom{12}{4}=2187\cdot2048\cdot495=2{,}217{,}093{,}120.
+\]
+This is exactly the number of values of the coordinate triple $(\twist,\flip,\slicec)$ of
+Section~\ref{sec:phase1}. The triple identifies the coset of $G_1$ a state belongs to, so Phase 1
+searches a space of about $2.2\times10^{9}$ elements instead of $4.3\times10^{19}$.
+\end{remark}
+
+%=====================================================================
+\section{Phase 1: Coordinates, Heuristic and Search}\label{sec:phase1}
+%=====================================================================
+
+\subsection{Coordinates for Phase 1}
+
+To test membership in $G_1$ we map each state to an integer triple $(\twist,\flip,\slicec)$. The
+definitions below are the ones used in our code, and all three are $0$ exactly on $G_1$.
+
+\begin{enumerate}
+  \item \emph{Corner twist coordinate.} Because the twists add up to $0\bmod3$, the twists of
+    corners $0,\dots,6$ determine the twist of corner 7. We read them as the digits of a base-3
+    number, corner 0 being the most significant digit:
+    \[ \twist=\sum_{k=0}^{6}\twist(k)\cdot3^{6-k}\in[0,3^7)=[0,2187). \]
+  \item \emph{Edge flip coordinate.} In the same way, with edges $0,\dots,10$ as base-2 digits:
+    \[ \flip=\sum_{k=0}^{10}\flip(k)\cdot2^{10-k}\in[0,2^{11})=[0,2048). \]
+  \item \emph{Middle-layer position coordinate.} Let $P$ be the set of the four slots that hold
+    middle-layer edges. Mirror the slot numbers, $q=11-p$, so that the middle-layer slots 8 to 11
+    become $0$ to $3$, and sort: $q_1<q_2<q_3<q_4$. Then
+    \[ \slicec=\binom{q_1}{1}+\binom{q_2}{2}+\binom{q_3}{3}+\binom{q_4}{4}\in\Big[0,\binom{12}{4}\Big)=[0,495), \]
+    with $\binom{n}{k}=0$ when $n<k$. This is the position of the set $\{q_1,\dots,q_4\}$ in the
+    colexicographic order of 4-element subsets of $\{0,\dots,11\}$ (the combinatorial number
+    system). When the four middle-layer edges are home, $\{q_i\}=\{0,1,2,3\}$ and $\slicec=0$.
+\end{enumerate}
+
+\noindent\textbf{Goal of Phase 1.} Bring the triple to $(\twist,\flip,\slicec)=(0,0,0)$, which by
+Theorem~\ref{thm:g1} is the same as reaching $G_1$.
+
+\begin{remark}[Move tables]\label{rem:movetables}
+If $s'=g\cdot s$ with $g\in G_1$ (first $g$, then $s$), the three coordinates of $s'$ and $s$ are
+equal: $g$ moves no orientation and keeps the middle-layer edges in the middle layer, so in the
+cubie model the twists, flips and the set $P$ of $s'$ are those of $s$. The coordinates are
+therefore functions of the coset $G_1 s$. Moves act on the right, and $(g s)m=g(s m)$, so the
+coordinates of $s\cdot m$ depend only on the coordinates of $s$ and on $m$. We can precompute, for
+each of the 18 moves, the maps $\twist\mapsto\twist'$, $\flip\mapsto\flip'$ and
+$\slicec\mapsto\slicec'$, and the search never has to simulate cubies.
+\end{remark}
+
+\subsection{An admissible heuristic for Phase 1}
+
+Let $\Gamma_1$ be the graph whose vertices are the states and whose edges join $s$ and $s\cdot m$
+for each of the 18 moves
+$\Mone=\{U,U',U2,D,D',D2,L,L',L2,R,R',R2,F,F',F2,B,B',B2\}$. Let $h_1^*(s)$ be the length of a
+shortest path in $\Gamma_1$ from $s$ to any state of $G_1$.
+
+\begin{definition}[Phase 1 pruning tables]
+Using breadth-first search from the goal over the coordinate move tables, we build two tables:
+\begin{itemize}
+  \item $d_{TS}(\twist,\slicec)$: the least number of moves that takes the pair $(\twist,\slicec)$ to
+    $(0,0)$ ($2187\times495=1{,}082{,}565$ entries);
+  \item $d_{FS}(\flip,\slicec)$: the same for the pair $(\flip,\slicec)$ ($2048\times495=1{,}013{,}760$
+    entries).
+\end{itemize}
+The Phase 1 heuristic is
+\[
+  h_1(s)=\max\big\{d_{TS}(\twist(s),\slicec(s)),\ d_{FS}(\flip(s),\slicec(s))\big\}.
+\]
+\end{definition}
+
+\begin{theorem}[Admissibility of $h_1$]\label{thm:h1}
+For every state $s$, $0\le h_1(s)\le h_1^*(s)$, so IDA* with $h_1$ finds a shortest path into $G_1$.
+\end{theorem}
+
+\begin{proof}
+We show $d_{TS}(\twist(s),\slicec(s))\le h_1^*(s)$; the argument for $d_{FS}$ is the same. If
+$s\in G_1$, both sides are $0$. Otherwise take a shortest path in $\Gamma_1$,
+\[
+  s=s_0\xrightarrow{m_1}s_1\xrightarrow{m_2}\cdots\xrightarrow{m_k}s_k\in G_1,\qquad k=h_1^*(s).
+\]
+By Remark~\ref{rem:movetables} the coordinates move along the move tables, so projecting this path
+onto $(\twist,\slicec)$ gives a walk of length $k$ in the coordinate graph, from
+$(\twist(s_0),\slicec(s_0))$ to $(\twist(s_k),\slicec(s_k))=(0,0)$; the end point is $(0,0)$ because
+$s_k\in G_1$ (Theorem~\ref{thm:g1}). BFS gives the length of a shortest such walk, so
+$d_{TS}(\twist(s),\slicec(s))\le k$. Taking the maximum of the two bounds gives the claim.
+\end{proof}
+
+By Corollary~\ref{cor:max}, $h_1$ dominates each table on its own, so by
+Theorem~\ref{thm:dominance} it has a worst-case bound no larger than either table alone.
+
+\subsection{Move pruning}\label{sec:movepruning}
+
+Two simple rules shrink the search tree without losing any solution length.
+\begin{enumerate}
+  \item \emph{No two consecutive turns of the same face.} Two turns of the same face equal a single
+    turn or the identity, so a shortest sequence never contains them.
+  \item \emph{A fixed order for opposite faces.} Turns of opposite faces commute, so for example
+    $U\,D$ and $D\,U$ give the same state. We only allow U before D, R before L and F before B. In
+    our numbering of the faces ($U=0$, $R=1$, $F=2$, $D=3$, $L=4$, $B=5$) this means a move on
+    face $d+3$ may not be followed by a move on face $d$.
+\end{enumerate}
+Any move sequence can be rewritten into one that obeys both rules and is no longer, so a shortest
+solution that obeys them always exists. The first rule cuts the branching factor from 18 to 15,
+and the second brings the average down to about 13.35 (we measured this exactly in
+Section~\ref{sec:e2}). Phase 2 uses the same rules on its 10 moves.
+
+%=====================================================================
+\section{Phase 2: Permutations inside $G_1$, Heuristic and Search}\label{sec:phase2}
+%=====================================================================
+
+\subsection{Coordinates for Phase 2}
+
+Once the cube is in $G_1$, all twists and flips are $0$ and the middle-layer edges stay in the
+middle layer. Phase 2 uses only the 10 moves of $\Mtwo$, which keep the cube in $G_1$, and has to
+bring it to $[e]$. We encode a state of $G_1$ by three permutation ranks (Lehmer codes). For a
+permutation $p[0\,..\,n-1]$, let
+\[
+  \mathrm{cnt}[i]=\#\{\,j>i : p[i]>p[j]\,\},\qquad
+  \mathrm{rank}(p)=\sum_{k=0}^{n-1}\mathrm{cnt}[k]\cdot(n-1-k)!\in[0,n!).
+\]
+This is the position of $p$ in lexicographic order, and the identity has rank $0$.
+\begin{enumerate}
+  \item $\mathrm{cp}$: the rank of the corner permutation ($n=8$, $8!=40{,}320$ values).
+  \item $\mathrm{ud}$: the rank of the permutation of the 8 U/D edges in slots 0 to 7 ($40{,}320$
+    values).
+  \item $\mathrm{me}$: the rank of the permutation of the 4 middle-layer edges in slots 8 to 11
+    ($4!=24$ values).
+\end{enumerate}
+
+\noindent\textbf{Goal of Phase 2.} Bring $(\mathrm{cp},\mathrm{ud},\mathrm{me})$ to $(0,0,0)$.
+
+The triple has $40{,}320\cdot40{,}320\cdot24=2|G_1|$ possible values. Half of them do not occur in
+$G_1$, because of the parity relation $\sgn(\sigma)=\sgn(\tau_{UD})\sgn(\tau_M)$ from the proof of
+Theorem~\ref{thm:g1}.
+
+\subsection{An admissible heuristic for Phase 2}
+
+Let $h_2^*(s)$ be the least number of moves from $\Mtwo$ that takes $s\in G_1$ to $[e]$.
+
+\begin{definition}[Phase 2 pruning tables]
+Breadth-first search from $(0,0)$ over the 10 moves of $\Mtwo$ gives two tables:
+\begin{itemize}
+  \item $d_{CS}(\mathrm{cp},\mathrm{me})$: least number of moves that takes $(\mathrm{cp},\mathrm{me})$
+    to $(0,0)$ ($40{,}320\times24=967{,}680$ entries);
+  \item $d_{US}(\mathrm{ud},\mathrm{me})$: the same for $(\mathrm{ud},\mathrm{me})$ ($967{,}680$
+    entries).
+\end{itemize}
+The Phase 2 heuristic is
+\[
+  h_2(s)=\max\big\{d_{CS}(\mathrm{cp}(s),\mathrm{me}(s)),\ d_{US}(\mathrm{ud}(s),\mathrm{me}(s))\big\}.
+\]
+\end{definition}
+
+\begin{proposition}[Admissibility of $h_2$]
+Projecting a shortest Phase 2 path onto $(\mathrm{cp},\mathrm{me})$ and onto $(\mathrm{ud},\mathrm{me})$,
+exactly as in Theorem~\ref{thm:h1}, gives $d_{CS}\le h_2^*$ and $d_{US}\le h_2^*$. Hence
+$0\le h_2(s)\le h_2^*(s)$, and IDA* in Phase 2 returns a shortest $\Mtwo$-solution for any
+$s\in G_1$. By Corollary~\ref{cor:max}, $h_2$ dominates both tables.
+\end{proposition}
+
+%=====================================================================
+\section{Joining the Two Phases}\label{sec:integration}
+%=====================================================================
+
+\subsection{Why the first solution is not optimal}
+
+Let $s_{\mathrm{start}}$ be the scrambled state and $s_0=[e]$. For any intermediate state
+$s_1\in G_1$,
+\[
+  d(s_{\mathrm{start}},s_0)\le d_{\mathrm{P1}}(s_{\mathrm{start}},s_1)+d_{\mathrm{P2}}(s_1,s_0).
+\]
+Phase 1 finds a shortest path $P_1$ into $G_1$, and Phase 2 a shortest path $P_2$ from the state it
+reaches, but $|P_1|+|P_2|$ is usually not the shortest total. A slightly longer Phase 1 path
+$P_1'$ can end at a different $s_1'\in G_1$ that is much closer to the solved state, giving
+$|P_1'|+|P_2'|<|P_1|+|P_2|$.
+
+\begin{remark}[Known bounds]
+Computer searches reported by Kociemba~\cite{kociemba} show that in the half-turn metric Phase 1
+never needs more than 12 moves and Phase 2 never more than 18, so the first two-phase solution has
+at most 30 moves. This is far from tight: every state can be solved in at most 20
+moves~\cite{rokicki}, and the refinement below usually reaches 22 or fewer within a fraction of a
+second (Section~\ref{sec:experiments}).
+\end{remark}
+
+\subsection{The refinement loop}\label{sec:refine}
+
+After the first solution we keep enumerating Phase 1 paths and use the best total found so far to
+cut off work.
+\begin{enumerate}
+  \item \emph{Start.} Set $\mathit{best}=+\infty$ and the Phase 1 threshold to
+    $h_1(s_{\mathrm{start}})$.
+  \item \emph{Phase 1 at the current threshold.} Each time the search reaches a state $s_1\in G_1$
+    by a path $P_1$ of length $d_1$:
+    \begin{itemize}
+      \item compute the largest Phase 2 length that could still improve the record,
+        $\mathit{max}_2=\mathit{best}-d_1-1$;
+      \item if $\mathit{max}_2\ge h_2(s_1)$, run Phase 2 from $s_1$ with that depth limit; if it
+        finds $P_2$, record $P_1P_2$ and set $\mathit{best}=d_1+|P_2|$;
+      \item then continue the Phase 1 search with the remaining branches at the same threshold.
+    \end{itemize}
+  \item \emph{Deepen.} When the threshold is exhausted, raise it and repeat step 2.
+  \item \emph{Stop} when the target length is reached, the time budget runs out, or the Phase 1
+    threshold reaches $\mathit{best}$, since then no further path can improve the record.
+\end{enumerate}
+
+Two details matter for correctness. Phase 1 skips any path whose last move is already in $\Mtwo$:
+the prefix without that move reached $G_1$ one move earlier and will be passed to Phase 2 anyway.
+And both phases use the move-pruning rules of Section~\ref{sec:movepruning}. The next proposition
+shows that neither shortcut loses the optimum.
+
+\begin{proposition}[Exhaustion implies optimality]\label{prop:exhaust}
+If the refinement loop stops only because the Phase 1 threshold reached $\mathit{best}$, then the
+recorded solution is a shortest solution of $s_{\mathrm{start}}$ in the half-turn metric.
+\end{proposition}
+
+\begin{proof}
+Let $S$ be a shortest solution, of length $L$. By the remark in Section~\ref{sec:movepruning} we
+may assume $S$ obeys both move-pruning rules. Write $S=PQ$, where $Q$ is the longest suffix of $S$
+that uses only moves of $\Mtwo$. Then $P$ is empty or ends with a move outside $\Mtwo$, and the
+state $s_{\mathrm{start}}\cdot P$ lies in $G_1$, because $Q$ takes it to $[e]$ and $Q\in G_1$.
+If $|P|\ge\mathit{best}$, then $L\ge\mathit{best}$ and the recorded solution is already optimal.
+Otherwise $|P|<\mathit{best}$, so the Phase 1 threshold passed $|P|$ before the loop stopped. The
+enumerating Phase 1 search reports every rule-abiding path that ends in $G_1$ at the current
+threshold, including those that pass through $G_1$ earlier on, and $h_1$ never cuts off a node of
+$P$ because it is admissible. Since $P$ does not end with an $\Mtwo$ move, it was reported. When it
+was reported, Phase 2 ran from $s_{\mathrm{start}}\cdot P$ with depth limit
+$\mathit{best}-|P|-1$ (or the solver skipped it because $|P|$ was already at least the record). If
+the record was larger than $|P|+|Q|=L$ at that moment, the limit is at least $|Q|$, so Phase 2
+found a solution of length at most $|Q|$ and the record dropped to at most $L$. Otherwise the
+record was already at most $L$. Either way the record is at most $L$ when the loop ends, so it
+equals $L$.
+\end{proof}
+
+In the experiments this condition was never reached on a random state within 10 seconds
+(Section~\ref{sec:e4}), so in practice the solver returns short solutions, not proven optimal ones.
+
+%=====================================================================
+\section{Implementation}\label{sec:impl}
+%=====================================================================
+
+The solver is written in Python using only the standard library. The code is split into three
+packages: \texttt{cube} (the cubie model, moves, validation of user input and conversion to and
+from 54-sticker strings), \texttt{search} (generic search algorithms, which know nothing about
+cubes) and \texttt{kociemba} (coordinates, tables, the two phases, the solver and the command-line
+tool). A state is stored as four tuples (corner permutation, corner orientations, edge
+permutation, edge orientations), and the 18 moves are stored as states and applied by
+composition.
+
+\subsection{The generic search interface}
+
+The search code receives a problem as four functions:
+\begin{itemize}
+  \item $\mathrm{succ}(s)$: the pairs $(m,s')$ such that move $m$ takes $s$ to $s'$, each of cost 1;
+  \item $\mathrm{goal}(s)$: true if $s$ is a goal state;
+  \item $h(s)$: an admissible heuristic;
+  \item $\mathrm{prune}(m_{\mathrm{prev}},m)$: true if move $m$ must be skipped right after
+    $m_{\mathrm{prev}}$ ($m_{\mathrm{prev}}=\bot$ at the root). It implements the rules of
+    Section~\ref{sec:movepruning}; Table~\ref{tab:prune} lists the three variants.
+\end{itemize}
+Phase 1 uses the generic enumerating IDA* (Algorithm~\ref{alg:idaall}) with the Phase 1 move tables
+and $h_1$. Phase 2 uses a specialized IDA* (Algorithm~\ref{alg:p2}) with the same search order and
+pruning rule but less overhead per node. Every search returns a record with the path, the number
+of expanded nodes (nodes whose successors were generated), the nodes per iteration, the final
+threshold, the elapsed time and the reason it stopped (solution found, space exhausted, node budget
+or time limit). These records are the raw data of Section~\ref{sec:experiments}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Rule & $\mathrm{prune}(m_{\mathrm{prev}},m)$ is true iff & Effect \\
+\midrule
+none & never & branching factor 18 \\
+same-face & $\lfloor m_{\mathrm{prev}}/3\rfloor=\lfloor m/3\rfloor$ & no two turns of one face in a row \\
+same-face + opposite order & same-face, or $\lfloor m_{\mathrm{prev}}/3\rfloor-\lfloor m/3\rfloor=3$ & also removes D U, L R, B F \\
+\bottomrule
+\end{tabular}
+\caption{Move-pruning rules. Faces are numbered $U=0$, $R=1$, $F=2$, $D=3$, $L=4$, $B=5$, and move
+$m$ turns face $\lfloor m/3\rfloor$. Both phases use the third rule, which allows opposite faces
+only in the order U D, R L, F B.}
+\label{tab:prune}
+\end{table}
+
+\subsection{Tables}\label{sec:tables}
+
+Pruning tables are built by breadth-first search from the goal (Algorithm~\ref{alg:bfs}). Each
+entry takes one byte, so distances up to 254 fit, and 255 marks entries that have not been reached
+yet; since that value is never $0$, an unreached entry cannot be mistaken for a goal. Searching
+backward from the goal gives distances \emph{to} the goal because both move sets, $\Mone$ and
+$\Mtwo$, are closed under inverses. The running time is $O(Nk)$ for $N$ entries and $k$ moves. For a
+pair table the state is the index of a coordinate pair, $a\cdot N_b+b$, and one step applies the
+move tables to both coordinates.
+
+\begin{algorithm}[htbp]
+\caption{BFSDistanceTable: pruning table by backward breadth-first search}\label{alg:bfs}
+\begin{algorithmic}[1]
+\Require number of states $N$, goal set $S_0\subseteq\{0,\dots,N-1\}$, number of moves $k$, transition function $\mathrm{move}(s,m)$
+\Ensure array $d[0\,..\,N-1]$ with $d[s]$ the distance from $s$ to $S_0$
+\State $d[s]\gets 255$ for all $s$ \Comment{255 means unreached}
+\State $d[s]\gets 0$ for all $s\in S_0$; $F\gets S_0$; $\mathit{depth}\gets0$
+\While{$F\ne\emptyset$}
+  \State $\mathit{depth}\gets\mathit{depth}+1$; $F'\gets\emptyset$
+  \For{each $s\in F$ and each $m=0,\dots,k-1$}
+    \State $t\gets\mathrm{move}(s,m)$
+    \If{$d[t]=255$}
+      \State $d[t]\gets\mathit{depth}$; add $t$ to $F'$
+    \EndIf
+  \EndFor
+  \State $F\gets F'$
+\EndWhile
+\State \Return $d$
+\end{algorithmic}
+\end{algorithm}
+
+Several heuristics are combined by taking their pointwise maximum, which by
+Corollary~\ref{cor:max} is admissible and dominates each part. For example
+$h_1=\max(h^{(1)},h^{(2)})$ with $h^{(1)}(s)=d_{TS}(\twist(s),\slicec(s))$ and
+$h^{(2)}(s)=d_{FS}(\flip(s),\slicec(s))$.
+
+The solver uses ten tables, listed in Table~\ref{tab:tables}. Move tables store 16-bit entries and
+pruning tables 8-bit entries, about 5.8\,MB in total. They are built once (36.1\,s on our test
+machine, a single measurement), cached on disk, and checked against stored SHA-256 checksums every
+time they are loaded, so a corrupted or outdated cache is rebuilt instead of being used.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Table & Dimensions & Entries & Bytes \\
+\midrule
+move: twist & $2187\times18$ & 39{,}366 & 78{,}732 \\
+move: flip & $2048\times18$ & 36{,}864 & 73{,}728 \\
+move: slice & $495\times18$ & 8{,}910 & 17{,}820 \\
+move: cp & $40{,}320\times10$ & 403{,}200 & 806{,}400 \\
+move: ud & $40{,}320\times10$ & 403{,}200 & 806{,}400 \\
+move: me & $24\times10$ & 240 & 480 \\
+prune: $d_{TS}$ & $2187\times495$ & 1{,}082{,}565 & 1{,}082{,}565 \\
+prune: $d_{FS}$ & $2048\times495$ & 1{,}013{,}760 & 1{,}013{,}760 \\
+prune: $d_{CS}$ & $40{,}320\times24$ & 967{,}680 & 967{,}680 \\
+prune: $d_{US}$ & $40{,}320\times24$ & 967{,}680 & 967{,}680 \\
+\midrule
+Total & & & 5{,}815{,}245 \\
+\bottomrule
+\end{tabular}
+\caption{The ten tables and their size in memory.}
+\label{tab:tables}
+\end{table}
+
+\subsection{Search algorithms}
+
+\paragraph{Breadth-first search.} Level-by-level graph search with a parent map
+(Algorithm~\ref{alg:bfssearch}). It is optimal for unit costs, but its memory grows with the
+number of visited states, so we only use it as a baseline on shallow problems.
+
+\begin{algorithm}[htbp]
+\caption{BFS}\label{alg:bfssearch}
+\begin{algorithmic}[1]
+\Require start state $s_0$, $\mathrm{succ}$, $\mathrm{goal}$, optional depth limit $D_{\max}$ and node budget $N_{\max}$
+\Ensure a shortest move sequence, or failure
+\State $\mathit{parent}[s_0]\gets\bot$; $F\gets[s_0]$; $\mathit{depth}\gets0$
+\While{$F\ne\emptyset$}
+  \If{some $s\in F$ satisfies $\mathrm{goal}(s)$}
+    \State \Return the moves on the parent chain from $s_0$ to $s$
+  \EndIf
+  \If{$\mathit{depth}=D_{\max}$} \State \Return failure \EndIf
+  \State $F'\gets[\,]$
+  \For{each $s\in F$}
+    \State count $s$ as expanded; fail if $N_{\max}$ is exceeded
+    \For{each $(m,t)\in\mathrm{succ}(s)$ with $t\notin\mathit{parent}$}
+      \State $\mathit{parent}[t]\gets(s,m)$; append $t$ to $F'$
+    \EndFor
+  \EndFor
+  \State $F\gets F'$; $\mathit{depth}\gets\mathit{depth}+1$
+\EndWhile
+\State \Return failure
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{A*.} Graph search with re-opening (Algorithm~\ref{alg:astar}): a state is pushed again
+whenever a cheaper path to it is found, so the result is optimal for any admissible $h$, consistent
+or not. Outdated queue entries are skipped when popped, and ties in $f$ are broken by insertion
+order. Memory is proportional to the number of generated states, which is why A* is not used on the
+full cube.
+
+\begin{algorithm}[htbp]
+\caption{A* with re-opening}\label{alg:astar}
+\begin{algorithmic}[1]
+\Require start state $s_0$, $\mathrm{succ}$, $\mathrm{goal}$, admissible $h$, optional node budget $N_{\max}$
+\Ensure a shortest move sequence, or failure
+\State $g[s_0]\gets0$; $\mathit{parent}[s_0]\gets\bot$; $Q\gets\{(h(s_0),s_0)\}$ \Comment{priority queue ordered by $f$}
+\While{$Q\ne\emptyset$}
+  \State $(f,s)\gets$ remove the entry with the smallest $f$ from $Q$
+  \If{$f-h(s)>g[s]$} \State \textbf{continue} \Comment{outdated entry} \EndIf
+  \If{$\mathrm{goal}(s)$} \State \Return the moves on the parent chain from $s_0$ to $s$ \EndIf
+  \State count $s$ as expanded; fail if $N_{\max}$ is exceeded
+  \For{each $(m,t)\in\mathrm{succ}(s)$}
+    \State $\gamma\gets g[s]+1$
+    \If{$g[t]$ is undefined or $\gamma<g[t]$}
+      \State $g[t]\gets\gamma$; $\mathit{parent}[t]\gets(s,m)$; insert $(\gamma+h(t),t)$ into $Q$
+    \EndIf
+  \EndFor
+\EndWhile
+\State \Return failure
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{IDA*.} Algorithm~\ref{alg:ida} returns the first solution. \textsc{BoundedDFS} returns
+either a solution or the smallest $f$ that exceeded the threshold, which becomes the next
+threshold. Moves rejected by $\mathrm{prune}$ are skipped. The stop conditions (node budget,
+deadline, a user-supplied stop function) are checked only once every 256 expanded nodes, which
+keeps their cost negligible. Iterative-deepening DFS (IDDFS) is the special case $h\equiv0$.
+
+\begin{algorithm}[htbp]
+\caption{IDA* (first solution)}\label{alg:ida}
+\begin{algorithmic}[1]
+\Require start state $s_0$, $\mathrm{succ}$, $\mathrm{goal}$, admissible $h$, $\mathrm{prune}$, depth limit $D_{\max}$, optional node budget, deadline and stop function
+\Ensure a shortest move sequence for the given move set, or failure
+\Procedure{IDA*}{$s_0$}
+  \State $\mathit{bound}\gets h(s_0)$; $\mathit{path}\gets[\,]$
+  \While{$\mathit{bound}\le D_{\max}$}
+    \State $(\mathit{found},v)\gets$ \Call{BoundedDFS}{$s_0,0,\mathit{bound},\bot$}
+    \If{$\mathit{found}$} \State \Return $\mathit{path}$ \EndIf
+    \If{$v=\infty$} \State \Return failure \Comment{space exhausted} \EndIf
+    \State $\mathit{bound}\gets v$
+  \EndWhile
+  \State \Return failure
+\EndProcedure
+\Function{BoundedDFS}{$s,g,\mathit{bound},m_{\mathrm{prev}}$}
+  \State $f\gets g+h(s)$
+  \If{$f>\mathit{bound}$} \State \Return $(\mathrm{false},f)$ \EndIf
+  \If{$\mathrm{goal}(s)$} \State \Return $(\mathrm{true},f)$ \EndIf
+  \State count $s$ as expanded; every 256 nodes check the stop conditions
+  \State $\mathit{smallest}\gets\infty$
+  \For{each $(m,u)\in\mathrm{succ}(s)$ with not $\mathrm{prune}(m_{\mathrm{prev}},m)$}
+    \State append $m$ to $\mathit{path}$
+    \State $(\mathit{found},v)\gets$ \Call{BoundedDFS}{$u,g+1,\mathit{bound},m$}
+    \If{$\mathit{found}$} \State \Return $(\mathrm{true},v)$ \EndIf
+    \State remove the last move from $\mathit{path}$; $\mathit{smallest}\gets\min(\mathit{smallest},v)$
+  \EndFor
+  \State \Return $(\mathrm{false},\mathit{smallest})$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{IDA* that enumerates all solutions.} The refinement loop needs every Phase 1 solution,
+not only the first. Algorithm~\ref{alg:idaall} differs from Algorithm~\ref{alg:ida} in three ways.
+A goal is accepted only when $g=\mathit{bound}$, so solutions come out in order of increasing
+length and paths that pass through a goal earlier are still explored. Each solution is handed to
+the caller and the search then continues. And the depth limit is a function that is re-read before
+every deepening, so it can shrink while the search runs. The refinement loop passes
+$D_{\max}()=\mathit{best}-1$, which implements the stopping rule of Section~\ref{sec:refine}.
+
+\begin{algorithm}[htbp]
+\caption{IDA* enumerating all solutions (lazy)}\label{alg:idaall}
+\begin{algorithmic}[1]
+\Require as in Algorithm~\ref{alg:ida}, but $D_{\max}$ may be a function $D_{\max}()$
+\Ensure all solutions of length $d$ for $d=h(s_0),h(s_0)+1,\dots$ while $d\le D_{\max}()$
+\Procedure{IDA*-All}{$s_0$}
+  \State $\mathit{bound}\gets h(s_0)$; $\mathit{path}\gets[\,]$
+  \While{$\mathit{bound}\le D_{\max}()$}
+    \State $v\gets$ \Call{BoundedDFS-All}{$s_0,0,\mathit{bound},\bot$}
+    \If{$v=\infty$} \State \textbf{stop} \EndIf
+    \State $\mathit{bound}\gets v$
+  \EndWhile
+\EndProcedure
+\Function{BoundedDFS-All}{$s,g,\mathit{bound},m_{\mathrm{prev}}$}
+  \State $f\gets g+h(s)$
+  \If{$f>\mathit{bound}$} \State \Return $f$ \EndIf
+  \If{$\mathrm{goal}(s)$ and $g=\mathit{bound}$}
+    \State \textbf{yield} $\mathit{path}$ \Comment{report the solution and continue}
+    \State \Return $\mathit{bound}+1$
+  \EndIf
+  \State count $s$ as expanded; every 256 nodes check the stop conditions
+  \State $\mathit{smallest}\gets\infty$
+  \For{each $(m,u)\in\mathrm{succ}(s)$ with not $\mathrm{prune}(m_{\mathrm{prev}},m)$}
+    \State append $m$ to $\mathit{path}$
+    \State $v\gets$ \Call{BoundedDFS-All}{$u,g+1,\mathit{bound},m$}
+    \State remove the last move from $\mathit{path}$; $\mathit{smallest}\gets\min(\mathit{smallest},v)$
+  \EndFor
+  \State \Return $\mathit{smallest}$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Phase 1 generator and specialized Phase 2}
+
+\paragraph{Phase 1.} Phase 1 has to produce every path into $G_1$, shortest first, and drop paths
+whose last move is in $\Mtwo$ (Section~\ref{sec:refine}). Algorithm~\ref{alg:p1} wraps
+Algorithm~\ref{alg:idaall} with this filter. Successors are computed from the move tables: from a
+triple $(t,f,c)$ and move $m$ the next triple is $(T_{tw}[t][m],T_{fl}[f][m],T_{sl}[c][m])$, so no
+cubies are simulated during the search.
+
+\begin{algorithm}[htbp]
+\caption{Phase 1: enumerate the paths that take a state into $G_1$}\label{alg:p1}
+\begin{algorithmic}[1]
+\Require state $s$, Phase 1 move tables $T_{tw},T_{fl},T_{sl}$, move sets $\Mone$ and $\Mtwo$, depth limit $D_{\max}$ (possibly a function), optional stop function
+\Ensure all Phase 1 solutions, shortest first, without a redundant last move
+\State $c_0\gets(\twist(s),\flip(s),\slicec(s))$
+\State $\mathrm{succ}((t,f,c),m)=(T_{tw}[t][m],T_{fl}[f][m],T_{sl}[c][m])$ for $m\in\Mone$
+\State $\mathrm{goal}(x)\Leftrightarrow x=(0,0,0)$ \Comment{the coordinates of $G_1$}
+\For{each $\mathit{seq}$ produced by \Call{IDA*-All}{$c_0$} with $\mathrm{succ}$, $\mathrm{goal}$, $h_1$, $D_{\max}$, $\mathrm{prune}$}
+  \If{$\mathit{seq}\ne[\,]$ and the last move of $\mathit{seq}$ is in $\Mtwo$}
+    \State \textbf{continue} \Comment{the prefix already reached $G_1$}
+  \EndIf
+  \State \textbf{yield} $\mathit{seq}$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Phase 2.} Phase 2 runs Algorithm~\ref{alg:ida} with three changes that only reduce the
+cost per node: plain recursion instead of Python generators, flat one-dimensional tables indexed by
+$c\cdot24+s$, and the list of allowed moves precomputed for each previous face
+(Algorithm~\ref{alg:p2}). The successor function, the move order and the pruning rule are the same
+as in the generic version, so it explores the same tree. A test keeps the generic version as a
+reference and compares solutions and node counts on 60 random $G_1$ states with random depth limits
+and on real Phase 2 starting states.
+
+\begin{algorithm}[htbp]
+\caption{Phase 2: specialized IDA* inside $G_1$}\label{alg:p2}
+\begin{algorithmic}[1]
+\Require state $s\in G_1$, Phase 2 move tables $T_c,T_e,T_s$ (10 columns each), pruning tables $d_{CS},d_{US}$, depth limit $D_{\max}$, optional stop function
+\Ensure a shortest Phase 2 sequence, or $\bot$ if there is none within $D_{\max}$
+\State $(c_0,e_0,s_0)\gets(\mathrm{cp}(s),\mathrm{ud}(s),\mathrm{me}(s))$
+\State $\mathit{bound}\gets\max(d_{CS}[c_0,s_0],d_{US}[e_0,s_0])$
+\While{$\mathit{bound}\le D_{\max}$}
+  \State $v\gets$ \Call{DFS}{$c_0,e_0,s_0,0,\mathit{bound},\bot$}
+  \If{$v=\textsc{found}$} \State \Return $\mathit{path}$ \EndIf
+  \If{$v=\infty$} \State \Return $\bot$ \EndIf
+  \State $\mathit{bound}\gets v$
+\EndWhile
+\State \Return $\bot$
+\Function{DFS}{$c,e,s,g,\mathit{bound},\mathit{face}_{\mathrm{prev}}$}
+  \State $h\gets\max(d_{CS}[c,s],d_{US}[e,s])$ \Comment{flat index $c\cdot24+s$}
+  \If{$g+h>\mathit{bound}$} \State \Return $g+h$ \EndIf
+  \If{$(c,e,s)=(0,0,0)$} \State \Return \textsc{found} \EndIf
+  \State count the node; every 256 nodes call the stop function
+  \State $\mathit{smallest}\gets\infty$
+  \For{each $(k,m)\in\mathit{Allowed}[\mathit{face}_{\mathrm{prev}}]$} \Comment{column $k$, move $m$, face $\lfloor m/3\rfloor$}
+    \State $v\gets$ \Call{DFS}{$T_c[c][k],T_e[e][k],T_s[s][k],g+1,\mathit{bound},\lfloor m/3\rfloor$}
+    \If{$v=\textsc{found}$} \State prepend $m$ to $\mathit{path}$; \Return \textsc{found} \EndIf
+    \State $\mathit{smallest}\gets\min(\mathit{smallest},v)$
+  \EndFor
+  \State \Return $\mathit{smallest}$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{The top-level solver}
+
+Algorithm~\ref{alg:solve} is the solver. Phase 1 runs as a lazy generator of candidates, shortest
+first; each candidate goes to Phase 2 with a depth limit that depends on the best length so far; the
+shortest total is kept. A Phase 2 path of length $d_2$ improves the record only if
+$d_1+d_2<|\mathit{best}|$, i.e.\ $d_2\le|\mathit{best}|-d_1-1$, and this limit tightens every time
+the record improves. The Phase 1 depth limit is 12 until the first solution is found and
+$|\mathit{best}|-1$ afterwards, so no Phase 1 path that is already as long as the record is
+generated. The time and node budgets only apply after a
+first solution exists, so the solver always returns a valid answer (at most $12+18$ moves before
+simplification).
+
+\begin{algorithm}[htbp]
+\caption{Two-phase solve with iterative refinement}\label{alg:solve}
+\begin{algorithmic}[1]
+\Require state $s$, the tables, target length $L$ (or $\bot$), time budget $T_{\max}$ (or $\bot$), node budget $N_{\max}$ (or $\bot$)
+\Ensure a solution with its stop reason and an optimality flag
+\State $\mathit{best}\gets\bot$; $\mathit{deadline}\gets\mathrm{now}()+T_{\max}$ (or $\infty$)
+\State $\mathrm{shouldStop}()$: if $\mathit{best}\ne\bot$ and the deadline has passed return ``time''; if $\mathit{best}\ne\bot$ and the node count exceeds $N_{\max}$ return ``nodes''; otherwise $\bot$
+\State $D^{(1)}_{\max}()=12$ if $\mathit{best}=\bot$, else $|\mathit{best}|-1$
+\For{each $p_1$ in \Call{Phase1}{$s,D^{(1)}_{\max},\mathrm{shouldStop}$}}
+  \If{$\mathit{best}\ne\bot$ and $|p_1|\ge|\mathit{best}|$} \State \textbf{break} \EndIf
+  \State $\mathit{bound}_2\gets 18$ if $\mathit{best}=\bot$, else $|\mathit{best}|-|p_1|-1$
+  \State $p_2\gets$ \Call{Phase2}{$s\cdot p_1,\mathit{bound}_2,\mathrm{shouldStop}$}
+  \If{$p_2\ne\bot$}
+    \State $\mathit{best}\gets\mathrm{simplify}(p_1p_2)$ \Comment{merge moves at the junction}
+    \If{$L\ne\bot$ and $|\mathit{best}|\le L$} \State $\mathit{stop}\gets$ ``target''; \textbf{break} \EndIf
+  \EndIf
+  \State $\mathit{stop}\gets\mathrm{shouldStop}()$ or ``exhausted''
+  \If{$\mathit{stop}\ne$ ``exhausted''} \State \textbf{break} \EndIf
+\EndFor
+\State \textbf{assert} $s\cdot\mathit{best}$ is solved \Comment{replay check}
+\State \Return $(\mathit{best},\mathit{stop},\ \mathit{proven\_optimal}\gets(\mathit{stop}=\text{``exhausted''}))$
+\end{algorithmic}
+\end{algorithm}
+
+The replay check on the last lines is not optional. Every returned sequence is applied to the input
+before the result is handed back, and a mismatch raises an internal error. It costs one application
+of at most 30 moves per solve, and it turns any future bug in Phase 1, Phase 2 or the
+simplification step into a loud failure instead of a silently wrong answer. The step
+$\mathrm{simplify}$ merges and cancels adjacent moves on the same axis where the two phases meet;
+it never makes a sequence longer. By Proposition~\ref{prop:exhaust}, the flag
+$\mathit{proven\_optimal}$ is only set when the loop has run to exhaustion, and then the solution is
+optimal.
+
+\subsection{Command-line tool and playback view}
+
+The package installs a command \texttt{kociemba} with three main subcommands.
+\texttt{kociemba build-tables} builds or verifies the cached tables.
+\texttt{kociemba solve} takes either a scramble (for example \texttt{"R U R' U' F2 D L'"}) or a
+54-character sticker string, with the options \texttt{--target} (default 22), \texttt{--time}
+(default 5 seconds after the first solution), \texttt{--nodes}, \texttt{--exhaustive} and
+\texttt{--json}. \texttt{kociemba scramble} prints a random scramble or a random state, optionally
+from a fixed seed. Invalid input is rejected with exit code 2 and a message that names the violated
+condition, for instance a wrong twist sum, a parity mismatch or an unknown move.
+
+For the visualization objective we wrote a small playback view in plain HTML, CSS and JavaScript,
+served by a local Python server (\texttt{python visualization/serve.py}). It draws the cube in
+3D with CSS transforms; the user can scramble, ask for a solution and step through it or play it
+at a chosen speed (Space to play or pause, arrow keys to step, Home and End to jump). The server
+keeps one solver process with the tables loaded, so a request costs about the solve time plus
+roughly 1\,ms. The browser has its own small cube model for animation, and a test checks that it
+agrees with the Python model on recorded sequences.
+
+\subsection{Testing}
+
+We kept three kinds of evidence that the code does what the earlier sections say.
+\begin{itemize}
+  \item \emph{Unit and property tests} on the cube model (for example: a random sequence followed
+    by its inverse gives the identity, every move keeps the invariants of Theorem~\ref{thm:g0},
+    opposite faces commute, composition is associative), on the coordinates (every coordinate value
+    survives the round trip to a state and back, the generators of $G_1$ never leave $G_1$), on the
+    search algorithms and on the tables. The move definitions and the sticker mapping were also
+    compared with a separate 3D sticker model written independently of the cubie model.
+  \item \emph{Slow tests} that rebuild all ten tables and compare them byte for byte with the stored
+    checksums, run Phase 1, Phase 2 and the solver on many states, and solve a fixed regression
+    corpus of 230 states with replay checks.
+  \item \emph{Mutation checks}: we deliberately broke key lines in the cube model, the tables, both
+    phases, the solver and the UI and confirmed that the tests failed. The only surviving mutant
+    (testing for the goal before testing the bound in Phase 2) is equivalent, because the pruning
+    tables are $0$ only at the goal.
+\end{itemize}
+At the commit used for this report all tests pass: 416 fast tests, 233 slow tests and 13 tests of
+the browser model.
+
+%=====================================================================
+\section{Experiments}\label{sec:experiments}
+%=====================================================================
+
+This section asks three questions about the full solver: are its answers valid, how long are they,
+and how long does it take. We then compare it with an earlier version and report four smaller
+experiments that each isolate one design decision: the choice of search algorithm (E1), move
+pruning (E2), the specialized Phase 2 search (E3) and the time budget (E4). In the project
+repository these are the reports X1, X2, M5 and X5.
+
+\subsection{Setup}
+
+\paragraph{Machine.} All measurements were taken on one laptop: Intel Core i7-14700HX (28 logical
+cores), 15.7\,GB of RAM, Windows 11 (build 10.0.26300), CPython 3.15.0, one process. The tables
+were loaded from the disk cache, which took 0.01 to 0.11\,s per run and is not included in the
+solve times.
+
+\paragraph{Datasets.} Both datasets are generated deterministically from the base seed 20261203
+and stored in the repository.
+\begin{itemize}
+  \item \texttt{random-state}: 1,000 uniformly random legal states. This is the main benchmark,
+    since it is the distribution a solver meets in practice.
+  \item \texttt{random-move-25}: 100 scrambles of 25 random moves (no two consecutive moves on the
+    same face). These tend to be a little easier than uniformly random states, and we use them to
+    check that the solver behaves the same way on a different input distribution.
+\end{itemize}
+For E1 we also use \texttt{shallow-d1} to \texttt{shallow-d6}: the first 20 random-move scrambles of
+each depth from 1 to 6.
+
+\paragraph{Protocol.} The main benchmark was run three times, alternating the two datasets, at
+commit \texttt{63f9fb7} with a clean working tree. The settings were the defaults: target 22 and
+time 5, i.e.\ stop as soon as a solution of at most 22 moves is found and otherwise keep improving
+for at most 5\,s after the first solution. Per-input results were written to raw files, and the
+tables below are computed from them. E1, E2 and E4 were run once, E1 and E2 with uncommitted
+changes in the working tree; their limitations are discussed in their subsections.
+
+\paragraph{Acceptance criteria.} Before the final measurements the project plan fixed three
+criteria for the solver: (P1) every benchmark state is solved and passes the replay check; (P2)
+with the defaults, the solver reaches 22 moves within 5\,s; (P3) the median solve time stays within
+a stated budget. The P3 budget (median at most 250\,ms and 99th percentile at most 3\,s on random
+states) was set after looking at the first complete benchmark run, so P3 being met is a
+description of that run rather than an independent test.
+
+\subsection{Correctness and determinism}
+
+Every returned solution was replayed on its input before being counted. Over the two datasets and
+three runs the solver returned 6,600 valid solutions out of 6,600 solves ($3\times1000$ on
+\texttt{random-state} and $3\times100$ on \texttt{random-move-25}), with no exceptions and no replay
+failures. E1 replayed all 120 shallow solutions and E4 all $30\times5$ budget runs successfully.
+
+The solver is deterministic: solution lengths, candidate counts and node counts are identical
+across runs, except on the few inputs where the time budget cuts the search
+(Section~\ref{sec:randstate}). Only the solve times vary. The same holds for E1, E2 and E4, whose
+node counts, sequence counts and solutions are identical across repeated runs, so we report them as
+exact.
+
+\subsection{Main benchmark: \texttt{random-state}}\label{sec:randstate}
+
+\paragraph{Solution length.} Table~\ref{tab:hist} gives the histogram. In runs 1 and 3, 999 of the
+1,000 states were solved in at most 22 moves, and one needed 23; the mean is 21.63. Run 2 has one
+more 23 and one fewer 22: state \texttt{rs-0186} reached 22 just before the time budget ran out in
+runs 1 and 3, but not in run 2.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Length (HTM) & 17 & 18 & 19 & 20 & 21 & 22 & 23 & Mean \\
+\midrule
+Run 1 & 1 & 4 & 10 & 61 & 202 & 721 & 1 & 21.63 \\
+Run 2 & 1 & 4 & 10 & 61 & 202 & 720 & 2 & 21.63 \\
+Run 3 & 1 & 4 & 10 & 61 & 202 & 721 & 1 & 21.63 \\
+\bottomrule
+\end{tabular}
+\caption{Solution lengths on \texttt{random-state} (1,000 states), three runs.}
+\label{tab:hist}
+\end{table}
+
+\paragraph{Running time.} Table~\ref{tab:time} gives the solve times. The median is 151 to 195\,ms,
+the mean 313 to 357\,ms and the 99th percentile 1.9 to 2.7\,s. Run 3 was faster than runs 1 and 2
+(median 151\,ms against 188 and 195\,ms) with the same node counts, so the difference comes from the
+machine, not the search; we did not find the exact cause. The distribution has a long tail: the
+mean is about twice the median, and a few states take several seconds.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}clrrrrrr@{}}
+\toprule
+Run & Stop reasons & Median & Mean & SD & p90 & p99 & Max \\
+\midrule
+1 & target 999, time 1 & 187.8 & 352.9 & 498.6 & 836.5 & 2684.5 & 5010.2 \\
+2 & target 998, time 2 & 194.8 & 356.8 & 505.0 & 876.2 & 2237.3 & 5006.2 \\
+3 & target 999, time 1 & 151.1 & 313.3 & 436.5 & 807.8 & 1900.1 & 5015.0 \\
+\bottomrule
+\end{tabular}
+\caption{Solve times on \texttt{random-state} (1,000 states), in milliseconds.}
+\label{tab:time}
+\end{table}
+
+\paragraph{Node counts.} Most of the work is in Phase 2. In runs 1 and 3, which have identical node
+counts, the median number of expanded nodes is 2,138 in Phase 1 and 41,062 in Phase 2, and the
+median number of Phase 1 candidates handed to Phase 2 is 4 (99th percentile 159). This is what we
+expected: Phase 1 searches a small quotient space, and each candidate costs a full Phase 2 search.
+
+\paragraph{States that miss the target.} State \texttt{rs-0747} hit the 5\,s budget with a valid
+23-move solution in all three runs; it is the only state that always misses the target.
+\texttt{rs-0186} missed it in run 2 only. These two are the only misses in 3,000 solves, and both
+returned valid solutions.
+
+\subsection{Main benchmark: \texttt{random-move-25}}
+
+On \texttt{random-move-25} (Table~\ref{tab:time25}) every run reached the target on all 100
+scrambles, with mean length 21.51 and histogram $\{18{:}1, 19{:}2, 20{:}8, 21{:}23, 22{:}66\}$; the
+median Phase 2 node count is 47,830. The median solve time is 127 to 254\,ms. Run 3 was about twice
+as slow as runs 1 and 2 with exactly the same node counts. We could not identify the cause; other
+activity on the machine or CPU frequency scaling are the likely candidates. We therefore read these
+times as uncertain up to a factor of 2.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}crrrrrr@{}}
+\toprule
+Run & Median & Mean & SD & p90 & p99 & Max \\
+\midrule
+1 & 131.9 & 261.8 & 453.6 & 606.6 & 1040.1 & 4139.3 \\
+2 & 127.1 & 224.1 & 315.4 & 487.5 & 1129.5 & 2489.2 \\
+3 & 253.8 & 438.0 & 513.0 & 1045.9 & 1752.4 & 3267.5 \\
+\bottomrule
+\end{tabular}
+\caption{Solve times on \texttt{random-move-25} (100 scrambles), in milliseconds.}
+\label{tab:time25}
+\end{table}
+
+\subsection{Comparison with the first integrated version}
+
+Before Phase 2 was specialized, we measured the first working version of the full solver on the
+first 100 states of \texttt{random-state} (one run, commit \texttt{1cb59ae} plus uncommitted solver
+code, same target and budget). It had a median solve time of 393.9\,ms and a 99th percentile of
+3,284\,ms, with 100 of 100 states at 22 moves or fewer. The final version has a median of 151 to
+195\,ms on all 1,000 states. The ratio of the medians, about 2.0 to 2.6, is in line with the 2.72
+speed-up measured directly in E3. The two measurements differ in corpus size and in commit, so this
+is not a controlled comparison.
+
+\subsection{E1: search algorithms against depth}\label{sec:e1}
+
+\paragraph{Hypothesis.} From Section~\ref{sec:search}: (1) all algorithms return the same optimal
+length on every shallow scramble; (2) blind searches (BFS, IDDFS) expand exponentially more nodes as
+the depth grows, while informed searches (A*, IDA*) with admissible heuristics expand far fewer, and
+the gap widens with depth.
+
+\paragraph{Method.} The datasets are \texttt{shallow-d1} to \texttt{shallow-d6}, 20 scrambles each,
+searched on full cube states. We compare BFS, IDDFS, A* with $h_{\mathrm{pdb}}$, and IDA* with
+$h_{\mathrm{mis}}$ and with $h_{\mathrm{pdb}}$. Here $h_{\mathrm{mis}}$ counts the corners that are
+out of place or twisted and the edges that are out of place or flipped, and takes
+$\max(\lceil\text{corners}/4\rceil,\lceil\text{edges}/4\rceil)$; one move changes at most 4 corners
+and 4 edges, so this is admissible. $h_{\mathrm{pdb}}=\max(h_{\mathrm{mis}},d_{tw},d_{fl})$ adds two
+small pattern databases, the exact distances of the corner-twist coordinate alone (2,187 entries)
+and of the edge-flip coordinate alone (2,048 entries). IDDFS and IDA* use the move-pruning rule;
+BFS and A* use a visited set instead. Each solve may expand at most 100,000 nodes, and every
+solution found was replayed.
+
+\paragraph{Results.} Table~\ref{tab:e1} lists the expanded nodes. BFS solves every scramble up to
+depth 5, but its node count rises from 19 at depth 2 to 46,741 at depth 5, and it solves none at
+depth 6 within the budget. IDDFS already fails on 16 of 20 scrambles at depth 5 and on all of them at
+depth 6. The informed searches stay small: IDA* with $h_{\mathrm{pdb}}$ needs a median of 2, 3, 8,
+66 and 125.5 nodes at depths 2 to 6, and A* with $h_{\mathrm{pdb}}$ 2, 3, 11.5, 65 and 280.5. IDA*
+with $h_{\mathrm{mis}}$ is much weaker than with $h_{\mathrm{pdb}}$ (median 1,793.5 against 125.5 at
+depth 6), as Theorem~\ref{thm:dominance} suggests, but still far better than blind search. On all
+120 scrambles, every algorithm that found a solution returned the same length.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabular}{@{}clrrrrr@{}}
+\toprule
+Depth & Algorithm & Solved & Median nodes & Max nodes & Median ms & Max ms \\
+\midrule
+1 & BFS & 20/20 & 1 & 1 & 0.2 & 2.9 \\
+  & IDDFS & 20/20 & 10.5 & 19 & 2.0 & 5.1 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 1 & 1 & 0.4 & 1.5 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 1 & 1 & 0.1 & 0.3 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 1 & 1 & 0.2 & 0.8 \\
+\midrule
+2 & BFS & 20/20 & 19 & 19 & 2.8 & 18.8 \\
+  & IDDFS & 20/20 & 156.5 & 271 & 28.3 & 58.5 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 2 & 3 & 0.9 & 2.1 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 2 & 3 & 0.3 & 0.8 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 2 & 3 & 0.3 & 0.9 \\
+\midrule
+3 & BFS & 20/20 & 262 & 262 & 40.9 & 129.4 \\
+  & IDDFS & 20/20 & 1{,}374.5 & 3{,}062 & 208.3 & 737.7 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 3 & 7 & 1.2 & 8.8 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 4 & 7 & 0.5 & 2.5 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 3 & 5 & 0.4 & 2.4 \\
+\midrule
+4 & BFS & 20/20 & 3{,}502 & 3{,}502 & 607.1 & 1{,}006.8 \\
+  & IDDFS & 20/20 & 23{,}183 & 49{,}777 & 3{,}441.4 & 6{,}707.5 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 11.5 & 39 & 3.5 & 12.7 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 29 & 51 & 5.4 & 8.9 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 8 & 24 & 1.7 & 5.8 \\
+\midrule
+5 & BFS & 20/20 & 46{,}741 & 46{,}741 & 8{,}318.4 & 9{,}405.0 \\
+  & IDDFS & 4/20 & 17{,}768.5 & 100{,}000 & 2{,}250.6 & 16{,}824.6 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 65 & 479 & 18.3 & 137.9 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 249 & 489 & 43.0 & 84.0 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 66 & 349 & 14.3 & 78.6 \\
+\midrule
+6 & BFS & 0/20 & -- & 100{,}000 & -- & 25{,}897.5 \\
+  & IDDFS & 0/20 & -- & 100{,}000 & -- & 19{,}475.0 \\
+  & A*, $h_{\mathrm{pdb}}$ & 20/20 & 280.5 & 2{,}349 & 74.3 & 649.4 \\
+  & IDA*, $h_{\mathrm{mis}}$ & 20/20 & 1{,}793.5 & 4{,}237 & 290.7 & 1{,}227.7 \\
+  & IDA*, $h_{\mathrm{pdb}}$ & 20/20 & 125.5 & 924 & 24.1 & 226.5 \\
+\bottomrule
+\end{tabular}
+\caption{E1: expanded nodes and time against scramble depth, 20 scrambles per depth, budget 100,000
+nodes. Medians are over solved scrambles only. Times are indicative (see text).}
+\label{tab:e1}
+\end{table}
+
+\paragraph{Discussion.} Both hypotheses held. The data supports using IDA* with a pattern-database
+heuristic: it reaches depth 6 with a few hundred nodes, while the blind searches do not finish
+there. The experiment does not settle IDA* against A*, because A* also keeps every generated state
+in memory, which we did not measure. The time columns are only indicative, since other programs
+were running during this experiment; the node counts are exact. The scrambles are also short and
+therefore close to solved, so nothing here describes behaviour on random states.
+
+\subsection{E2: redundant-move pruning}\label{sec:e2}
+
+\paragraph{Hypothesis.} From Section~\ref{sec:movepruning}: the branching factor is 18 without
+pruning, 15 with the same-face rule, and about 13.35 with both rules.
+
+\paragraph{Method.} We enumerated every move sequence from the solved cube up to a fixed depth,
+using IDDFS with a goal test that never succeeds, so the search visits every sequence that the rule
+allows. The number $N_k$ of sequences of length $k$ follows from the per-iteration node counts. We
+went to depth 4 without pruning and to depth 5 with the two rules.
+
+\paragraph{Results.} Table~\ref{tab:e2} gives the exact counts and the ratios $N_k/N_{k-1}$. The
+counts match the closed forms $18^k$ and $18\cdot15^{k-1}$ for the first two rules, and the last two
+ratios for the full rule are 13.350 and 13.348. At depth 5 the fully pruned tree is 3.27 times
+smaller than the unpruned one ($1{,}889{,}568/577{,}368$) and 1.58 times smaller than the
+same-face tree.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Rule & $N_0,\dots,N_d$ & Ratios $N_k/N_{k-1}$ \\
+\midrule
+none & 1, 18, 324, 5,832, 104,976 & 18.000, 18.000, 18.000, 18.000 \\
+same-face & 1, 18, 270, 4,050, 60,750, 911,250 & 18.000, 15.000, 15.000, 15.000, 15.000 \\
+same-face + opposite & 1, 18, 243, 3,240, 43,254, 577,368 & 18.000, 13.500, 13.333, 13.350, 13.348 \\
+\bottomrule
+\end{tabular}
+\caption{E2: number of move sequences of each length and the resulting branching factor.}
+\label{tab:e2}
+\end{table}
+
+\paragraph{Discussion.} The hypothesis held. The same-face rule removes a factor of $18/15=1.2$ per
+level and the opposite-face rule a further factor of about $15/13.35\approx1.12$. These are counts
+of move sequences, not of distinct states: different sequences can still reach the same state, so
+the real growth of the state space is slower. The full rule is used in both phases.
+
+\subsection{E3: specialized Phase 2 search}\label{sec:e3}
+
+\paragraph{Hypothesis.} Profiling five random states showed that about half of the solver's own
+time (2.6 of 5.2\,s) was spent in the generic generator-based depth-first search, mostly called
+from Phase 2. A Phase 2 search written without generators, with flat table indexing and precomputed
+move lists, but exploring the same tree in the same order, should return identical results and make
+the whole solver at least twice as fast.
+
+\paragraph{Method.} We compared the generic Phase 2 (A) with the specialized one (B) on the 30
+states \texttt{rs-0100} to \texttt{rs-0129}, which do not overlap the 100 states of the earlier
+baseline. The full solver ran with target 22 and no time budget, so both variants do exactly the
+same search. For every input we asserted that solution, number of candidates and node counts of both
+phases were identical across variants and runs. Each variant ran three times in the order A B A B A
+B, in one process, with the tables loaded once beforehand.
+
+\paragraph{Results.} Table~\ref{tab:e3} gives the totals. Over the 30 inputs, the median per-input
+speed-up (generic time over specialized time, each the median of its three runs) is 2.72, with 10th
+percentile 2.03, minimum 1.36 and maximum 3.65. The search results were identical for all 30 inputs
+in all six runs.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Variant & Run 1 total (ms) & Run 2 & Run 3 & Median per input, runs 1 to 3 (ms) \\
+\midrule
+generic & 28,617 & 26,571 & 26,580 & 453.1, 360.0, 352.0 \\
+specialized & 12,834 & 10,712 & 9,085 & 167.9, 140.8, 120.2 \\
+\bottomrule
+\end{tabular}
+\caption{E3: generic against specialized Phase 2 on 30 random states, no time budget.}
+\label{tab:e3}
+\end{table}
+
+\paragraph{Discussion.} The specialized variant got faster over its three runs (12.8, 10.7 and
+9.1\,s), so there is a warm-up or frequency effect of up to about 30\% between runs. The speed-up is
+well outside that range, but its exact value is uncertain. That the two versions are equivalent is
+shown by tests on sampled inputs (Section~\ref{sec:impl}), not by a proof.
+
+\subsection{E4: time budget against solution length}\label{sec:e4}
+
+\paragraph{Hypothesis.} From Section~\ref{sec:integration}: the length depends strongly on the time
+allowed. We expected lengths to fall quickly during the first second and then flatten out, and no
+random state to be proven optimal within 10\,s.
+
+\paragraph{Method.} We took the first 30 states of \texttt{random-state} and solved each one with
+budgets of 0, 0.25, 1, 4 and 10\,s and no target, so that only the budget (or exhaustion) stops the
+search. A budget of 0 returns the first solution. Every solution was replayed.
+
+\paragraph{Results.} Table~\ref{tab:e4} gives the results. The mean length falls from 22.83 for the
+first solution to 21.07 after 1\,s, and only to 20.57 after 10\,s, so most of the gain comes in the
+first second. With 4\,s, all 30 states were at 22 moves or fewer. No state was proven optimal within
+10\,s.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+Budget (s) & $n$ & Median & Mean & Min & Max & Length histogram \\
+\midrule
+0 (first) & 30 & 23 & 22.83 & 18 & 25 & \{18:1, 20:1, 21:3, 22:5, 23:9, 24:8, 25:3\} \\
+0.25 & 30 & 22 & 22.10 & 18 & 25 & \{18:1, 20:2, 21:7, 22:8, 23:7, 24:4, 25:1\} \\
+1 & 30 & 21 & 21.07 & 18 & 24 & \{18:1, 19:3, 20:4, 21:11, 22:9, 24:2\} \\
+4 & 30 & 21 & 20.67 & 18 & 22 & \{18:1, 19:3, 20:5, 21:17, 22:4\} \\
+10 & 30 & 21 & 20.57 & 18 & 22 & \{18:1, 19:4, 20:4, 21:19, 22:2\} \\
+\bottomrule
+\end{tabular}
+\caption{E4: solution length against time budget, first 30 random states.}
+\label{tab:e4}
+\end{table}
+
+\paragraph{Discussion.} The hypothesis held. The data supports the default of target 22 with a 5\,s
+budget: the first integrated version already met it on 100 of 100 states, and 4 to 5\,s is enough
+for almost every state to reach 22 moves. Users who want shorter solutions can raise the budget,
+with clearly diminishing returns after a few seconds. Each budget was run once on one machine, and
+the length reached at a given budget depends on machine speed, so the numbers carry over to other
+machines only roughly.
+
+\subsection{Summary}
+
+\begin{itemize}
+  \item \emph{P1, correctness:} met. All 6,600 solves of the main benchmark returned a valid,
+    replay-checked solution.
+  \item \emph{P2, target:} met on 998 or 999 of 1,000 random states depending on the run, and on all
+    100 25-move scrambles. State \texttt{rs-0747} needs more than 5\,s and gets a valid 23-move
+    solution.
+  \item \emph{P3, time:} the median is at most 250\,ms and the 99th percentile at most 3\,s in all
+    three runs (with the caveat on how this budget was chosen).
+  \item \emph{E1:} IDA* with $h_{\mathrm{pdb}}$ reaches depth 6 with a median of 125.5 nodes, while
+    BFS and IDDFS do not finish depth 6 within 100,000 nodes.
+  \item \emph{E2:} the branching factors are exactly 18 and 15, and about 13.35, as predicted.
+  \item \emph{E3:} the specialized Phase 2 is 2.72 times faster (median) with identical results.
+  \item \emph{E4:} most of the gain in length comes in the first second; 4 to 5\,s brings almost
+    every state to 22 moves.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion}\label{sec:conclusion}
+%=====================================================================
+
+\subsection{What we found}
+
+We presented the mathematics behind Kociemba's two-phase algorithm and a complete implementation of
+it. On the theory side, we proved the order of $G_0$ and the reachability conditions, characterized
+$G_1$ by three conditions on a state, computed its index $[G_0:G_1]=2{,}217{,}093{,}120$, derived the
+coordinates of both phases, showed that both heuristics are admissible, and proved that the
+refinement loop is optimal when it runs to exhaustion. On the practical side, we built a pure-Python
+solver with a generic search module (BFS, IDDFS, A*, IDA* and an enumerating IDA*), a specialized
+Phase 2 search, cached and checksummed tables of about 5.8\,MB, a command-line tool and a playback
+view.
+
+The evaluation shows that the solver does what we set out to do.
+\begin{itemize}
+  \item \emph{Correctness.} All 6,600 solves returned a valid, replay-checked solution.
+  \item \emph{Speed.} With target 22 and a 5\,s budget, the median solve time on 1,000 random
+    states is 151 to 195\,ms and the 99th percentile at most 2.7\,s.
+  \item \emph{Quality.} The mean length is 21.63 moves, and 999 of 1,000 solutions (99.9\%) have at
+    most 22 moves in runs 1 and 3 (998 in run 2).
+\end{itemize}
+The four experiments explain why: pattern-database heuristics are what make IDA* scale (E1), move
+pruning removes about a quarter of the branching factor (E2), most of the running time was Python
+overhead in Phase 2 that a specialized search removes (E3), and a few seconds of refinement capture
+most of the possible improvement in length (E4).
+
+The solver is not an optimal solver. It returns the best solution found within its budget, and the
+\texttt{proven\_optimal} flag is set only when the refinement loop runs to exhaustion, which never
+happened on a random state within 10\,s. Optimal solutions for random states need the much heavier
+machinery of Korf's approach or of the work of Rokicki et al.
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item All measurements come from one machine and one Python version, and nobody outside the group
+    has repeated them. Node counts do not depend on the hardware; times do.
+  \item Run-to-run timing varied by up to a factor of 2 with identical node counts. Medians are more
+    stable than the tails.
+  \item The optimal lengths of the benchmark states are unknown, so solution quality is measured
+    against the 22-move target and not against the optimum.
+  \item E1, E2 and E4 were run once instead of three times, and E1 and E2 with uncommitted changes in
+    the working tree. Their node and sequence counts are exact; their times are indicative.
+  \item The P3 time budget was chosen after seeing the first benchmark run.
+  \item The equivalence of the generic and specialized Phase 2 searches rests on tests over sampled
+    inputs. Phase 1 still uses the generic search.
+  \item The playback view was tested in a headless Chromium-based browser only.
+\end{itemize}
+
+\subsection{Future work}
+
+\begin{itemize}
+  \item \emph{Symmetry.} The cube has 48 symmetries, 16 of which preserve the U--D axis and hence
+    $G_1$. Kociemba's own implementation uses them to shrink the Phase 1 tables and to make larger,
+    stronger tables affordable. We did not try this.
+  \item \emph{A specialized Phase 1.} Phase 1 still runs on the generic search code. Specializing it
+    the way we did for Phase 2 is the most direct way to cut time further, and E3 suggests the gain
+    could be similar.
+  \item \emph{Parallel search.} The Phase 1 candidates can be sent to Phase 2 independently, so
+    several cores could work on them at once, with the shared record used to cut off the others. The
+    current solver uses one core; this would mainly help the slow tail.
+  \item \emph{A compiled implementation.} A port of the inner loops to C, C++ or Rust would reduce the
+    cost per node by a large factor. The search code already receives the cube-specific parts as
+    functions, which makes such a port easier.
+  \item \emph{Larger cubes and learned heuristics.} Reduction-based multi-phase solvers exist for the
+    $4\times4\times4$ cube, but they need new coordinates and much larger tables. A learned heuristic
+    in the style of DeepCubeA could replace or complement the tables, at the cost of the
+    admissibility guarantee.
+\end{itemize}
+
+\appendix
+\section{Reproducing the Results}\label{app:repro}
+
+All numbers in this report come from the project repository. The main commands are:
+\begin{itemize}
+  \item \texttt{kociemba build-tables}: build and verify the ten tables;
+  \item \texttt{pytest} and \texttt{pytest -m slow}: the fast and slow test suites;
+  \item \texttt{python -m benchmarks.run\_benchmark random-state --target 22 --time 5}: the main
+    benchmark (and the same with \texttt{random-move-25});
+  \item \texttt{python -m experiments.search\_experiments}: E1 and E2;
+  \item \texttt{python -m experiments.x5\_budget}: E4;
+  \item \texttt{python report/verify\_claims.py}: checks the algebraic claims of
+    Sections~\ref{sec:groups} and~\ref{sec:phase1} with the project's cube model: the move
+    sequences $A_{\mathrm{perm}}$, $E_{\mathrm{perm}}$, $C_{\mathrm{twist}}$ and $C_{\mathrm{flip}}$,
+    the product $F^2R^2$, the orders of $G_0$ and $G_1$ (needs SymPy), the index of $G_1$ and the
+    table sizes.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{deepcubea}
+F.~Agostinelli, S.~McAleer, A.~Shmakov, and P.~Baldi.
+\newblock Solving the Rubik's cube with deep reinforcement learning and search.
+\newblock \emph{Nature Machine Intelligence}, 1(8):356--363, 2019.
+
+\bibitem{holt}
+D.~F. Holt, B.~Eick, and E.~A. O'Brien.
+\newblock \emph{Handbook of Computational Group Theory}.
+\newblock Chapman \& Hall/CRC, 2005.
+
+\bibitem{joyner}
+D.~Joyner.
+\newblock \emph{Adventures in Group Theory: Rubik's Cube, Merlin's Machine, and Other Mathematical
+Toys}.
+\newblock Johns Hopkins University Press, 2nd edition, 2008.
+
+\bibitem{kociemba}
+H.~Kociemba.
+\newblock Cube Explorer and the two-phase algorithm.
+\newblock \url{https://kociemba.org/}.
+
+\bibitem{korf85}
+R.~E. Korf.
+\newblock Depth-first iterative-deepening: An optimal admissible tree search.
+\newblock \emph{Artificial Intelligence}, 27(1):97--109, 1985.
+
+\bibitem{korf97}
+R.~E. Korf.
+\newblock Finding optimal solutions to Rubik's Cube using pattern databases.
+\newblock In \emph{Proceedings of the Fourteenth National Conference on Artificial Intelligence
+(AAAI-97)}, pages 700--705, 1997.
+
+\bibitem{kunkle}
+D.~Kunkle and G.~Cooperman.
+\newblock Twenty-six moves suffice for Rubik's Cube.
+\newblock In \emph{Proceedings of the 2007 International Symposium on Symbolic and Algebraic
+Computation (ISSAC)}, pages 235--242, 2007.
+\newblock \url{https://doi.org/10.1145/1277548.1277581}.
+
+\bibitem{sympy}
+A.~Meurer et~al.
+\newblock SymPy: symbolic computing in Python.
+\newblock \emph{PeerJ Computer Science}, 3:e103, 2017.
+
+\bibitem{rokicki}
+T.~Rokicki, H.~Kociemba, M.~Davidson, and J.~Dethridge.
+\newblock The diameter of the Rubik's Cube group is twenty.
+\newblock \emph{SIAM Review}, 56(4):645--670, 2014.
+\newblock \url{https://doi.org/10.1137/140973499}.
+
+\bibitem{rn}
+S.~Russell and P.~Norvig.
+\newblock \emph{Artificial Intelligence: A Modern Approach}.
+\newblock Pearson, 4th edition, 2020.
+
+\bibitem{thistlethwaite}
+M.~B. Thistlethwaite.
+\newblock The 45--52 move strategy.
+\newblock Unpublished manuscript, 1981.
+\newblock \url{https://www.jaapsch.net/puzzles/thistle.htm}.
+
+\end{thebibliography}
+
+\end{document}
