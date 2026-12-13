@@ -43,7 +43,7 @@ CMakeCache.txt
 node_modules/
 .parcel-cache/
 .vite/
-visualization/frontend/dist/
+sourcecode/visualization/frontend/dist/
 
 # --- IDE and OS ---
 .idea/
@@ -53,15 +53,15 @@ visualization/frontend/dist/
 .DS_Store
 Thumbs.db
 
-# --- Generated solver data (regenerated from code; see docs/05, docs/07) ---
-data/generated/
+# --- Generated solver data (regenerated from code; see design/05, design/07) ---
+sourcecode/data/generated/
 *.table
 *.prun
 *.npy
 
-# --- Raw or temporary benchmark output (summaries in benchmarks/results/ ARE committed) ---
-benchmarks/results/raw/
-benchmarks/tmp/
-experiments/tmp/
+# --- Raw or temporary benchmark output (summaries in sourcecode/benchmarks/results/ ARE committed) ---
+sourcecode/benchmarks/results/raw/
+sourcecode/benchmarks/tmp/
+sourcecode/experiments/tmp/
 *.prof
 *.log
