@@ -8,7 +8,7 @@ from math import comb, factorial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src")]
+sys.path[:0] = [str(ROOT / "sourcecode" / "src")]
 
 from cube.facelets import CORNER_NAMES, EDGE_NAMES  # noqa: E402
 from cube.moves import MOVES, apply_sequence  # noqa: E402
