@@ -4,7 +4,28 @@
 > solver in pure Python with a command line, benchmarks, experiment reports, and a local 3D
 > playback UI. See [PROJECT_STATUS.md](design/PROJECT_STATUS.md) for what is verified and what is not.
 
-## Quick start
+## Launch the app
+
+1. Install [Python](https://www.python.org/downloads/) 3.11 or newer. Nothing else is needed.
+2. Download or clone this repository.
+3. Start the launcher:
+   - **Windows:** double-click `launch.bat`.
+   - **macOS / Linux:** run `python3 launch.py` in this folder.
+
+The 3D cube opens in your browser. The first launch builds the solver tables (about 40 s); later
+launches start in a few seconds. Keep the terminal window open while you use the app, and press
+Ctrl+C in it to stop.
+
+In the app, scramble, solve, and watch the solution. Keys: Space play or pause, ← → step,
+Home / End jump.
+
+| Problem | Fix |
+|---|---|
+| The browser did not open | Open the `http://127.0.0.1:…` address printed in the terminal |
+| `Python 3.11 or newer is needed`, or `python` is not found | Install a newer Python (on Windows, keep the "py launcher" option ticked) |
+| You want a fixed address | `python launch.py --port 8000` |
+
+## Developer setup
 
 Requires Python 3.11+ (developed on 3.15). The solver has no runtime dependencies. All
 commands below run from the `sourcecode/` folder.
@@ -28,10 +49,9 @@ first solution, default 5), `--nodes N`, `--json`. Every printed solution has be
 the input and checked solved. Exit code 2 means invalid input; the message names the violated
 constraint (V1–V5, F1–F3, design/04) or the bad move token.
 
-**Playback UI:** `python visualization/serve.py`, then open <http://127.0.0.1:8000/>. Scramble,
-solve, and watch the solution; keys: Space play or pause, ← → step, Home / End jump. The server
-keeps one solver process with the tables loaded, so requests answer in milliseconds plus the
-solve itself.
+**Playback UI without the launcher:** with the package installed, `python visualization/serve.py`,
+then open <http://127.0.0.1:8000/>. The server keeps one solver process with the tables loaded,
+so requests answer in milliseconds plus the solve itself.
 
 **Tests:**
 
@@ -114,6 +134,7 @@ short (though not necessarily optimal) solutions quickly. Details:
 
 ```text
 Readme.md                 This file
+launch.py, launch.bat     Start the playback UI (see Launch the app)
 design/                   Technical documentation (numbered reading order)
   decisions/              Architecture Decision Records (ADR-0001 to ADR-0005)
   CONTRIBUTING.md         Contribution process and engineering rules

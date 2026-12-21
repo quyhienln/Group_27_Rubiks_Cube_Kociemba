@@ -1,6 +1,6 @@
 """Local server for the playback UI (ADR-0005). Standard library only.
 
-    python visualization/serve.py [--port 8000]
+    python visualization/serve.py [--port 8000] [--open]
 
 Serves visualization/frontend/ and two JSON endpoints that run solver CLI commands in one
 long-lived subprocess (`python -m kociemba worker`, which keeps the tables loaded). It never
@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import urllib.parse
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FRONTEND = pathlib.Path(__file__).resolve().parent / "frontend"
@@ -187,12 +188,17 @@ def make_server(port=8000):
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description="Serve the cube playback UI on 127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
-    httpd = make_server(p.parse_args().port)
+    p.add_argument("--open", action="store_true", help="open the UI in the default browser")
+    args = p.parse_args(argv)
+    httpd = make_server(args.port)
     WORKER.call(["scramble", "--length", "0"])
-    print(f"Open http://127.0.0.1:{httpd.server_address[1]}/  (Ctrl+C to stop)")
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/"
+    print(f"Open {url}  (Ctrl+C to stop)")
+    if args.open:
+        webbrowser.open(url)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
