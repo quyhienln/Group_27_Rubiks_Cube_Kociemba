@@ -1,8 +1,3 @@
-"""Phase 1 and Phase 2 coordinates (design/05, rankings fixed by ADR-0004). Solved is 0 everywhere.
-
-Each coordinate has `x(state) -> int` and `x_state(int) -> CubeState`, a representative whose
-other fields are solved. Phase 2 coordinates are only defined inside G1 and refuse other states.
-"""
 from math import comb
 
 from cube.state import SOLVED, CubeState
@@ -12,11 +7,8 @@ N_CORNERS, N_UD_EDGES, N_SLICE_SORTED = 40320, 40320, 24
 
 
 class NotInG1Error(ValueError):
-    """A Phase 2 coordinate was requested for a state outside G1."""
-
 
 def in_g1(s):
-    """G1 = all orientations solved and the four slice edges (cubies 8..11) inside the slice."""
     return not any(s.co) and not any(s.eo) and all(e >= 8 for e in s.ep[8:])
 
 
