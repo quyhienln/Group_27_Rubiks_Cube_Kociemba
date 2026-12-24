@@ -1,9 +1,3 @@
-"""The integrated Two-Phase solver (design/05 §4, design/07 solver.py).
-
-Terminology (design/05): every returned solution is *valid* (replayed before returning); it is
-*short* if it reaches the target or is the best found within the limits; it is *optimal* only
-when `proven_optimal` is True, i.e. the candidate loop ran to exhaustion.
-"""
 import dataclasses
 import time
 
@@ -20,7 +14,7 @@ _tables = None
 
 
 class SolverError(RuntimeError):
-    """An internal inconsistency (a bug): e.g. a computed solution failed its replay check."""
+    pass
 
 
 @dataclasses.dataclass
@@ -50,13 +44,6 @@ def get_tables():
 
 
 def solve(state, tables=None, target_length=None, time_budget=None, node_budget=None):
-    """Return a SolveResult for `state` (a CubeState).
-
-    target_length: stop as soon as a solution of at most this many moves is found.
-    time_budget (seconds) / node_budget: limits that apply once a first solution exists; the
-        first solution (at most 12 + 18 moves) is always completed so a valid answer is returned.
-    With no target and no limits the search runs to exhaustion and the result is optimal.
-    """
     state.validate()
     if tables is None:
         tables = get_tables()

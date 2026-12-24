@@ -1,4 +1,3 @@
-"""CubeState value semantics and the design/04 composition / inverse formulas."""
 import dataclasses
 
 import pytest

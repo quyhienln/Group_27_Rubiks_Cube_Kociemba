@@ -1,4 +1,3 @@
-"""54-character facelet strings <-> cubie states (design/04 "Facelet numbering", ADR-0003)."""
 from collections import Counter
 
 from cube.state import CubeState
@@ -32,7 +31,6 @@ def to_facelets(state):
 
 
 def from_facelets(text):
-    """Parse a facelet string (any 6 colors; centers define the faces). Checks F1-F4."""
     if len(text) != 54 or sorted(Counter(text).values()) != [9] * 6:
         raise InvalidCubeError("F1")
     centers = [text[9 * f + 4] for f in range(6)]

@@ -1,4 +1,3 @@
-"""Builds or loads every move and pruning table. `python -m kociemba.tables [--record]`."""
 import json
 import sys
 import time

@@ -1,5 +1,3 @@
-"""The cube as a search problem (design/06): successors, redundancy pruning, a baseline heuristic.
-Imports nothing from src/search; search code receives these functions as arguments."""
 from cube.moves import MOVES
 
 
@@ -24,7 +22,6 @@ PRUNE_RULES = {
 
 
 def misplaced_heuristic(s):
-    """Admissible and consistent: one move changes at most 4 corners and 4 edges."""
     bad_c = sum(s.cp[i] != i or s.co[i] != 0 for i in range(8))
     bad_e = sum(s.ep[i] != i or s.eo[i] != 0 for i in range(12))
     return max(-(-bad_c // 4), -(-bad_e // 4))

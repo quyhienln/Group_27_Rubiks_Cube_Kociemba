@@ -7,6 +7,8 @@ N_CORNERS, N_UD_EDGES, N_SLICE_SORTED = 40320, 40320, 24
 
 
 class NotInG1Error(ValueError):
+    pass
+
 
 def in_g1(s):
     return not any(s.co) and not any(s.eo) and all(e >= 8 for e in s.ep[8:])

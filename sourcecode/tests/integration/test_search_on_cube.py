@@ -1,4 +1,3 @@
-"""design/08 section 4: IDA* and BFS agree on optimal lengths for shallow cube scrambles; replay."""
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st

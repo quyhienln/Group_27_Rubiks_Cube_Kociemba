@@ -1,4 +1,3 @@
-"""launch.py (repository root): start the playback UI from a plain checkout."""
 import json
 import os
 import pathlib

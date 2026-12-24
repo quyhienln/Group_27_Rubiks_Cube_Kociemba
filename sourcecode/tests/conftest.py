@@ -8,6 +8,5 @@ settings.load_profile("project")
 
 @pytest.fixture(scope="session")
 def tables():
-    """Kociemba tables from the on-disk cache (built and checksum-verified on first use)."""
     from kociemba.tables import load_tables
     return load_tables()

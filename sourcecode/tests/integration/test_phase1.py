@@ -1,4 +1,3 @@
-"""design/08 section 5 (Phase 1): outputs reach G1 on the real cube state; redundancy rule."""
 import itertools
 
 from hypothesis import given, settings

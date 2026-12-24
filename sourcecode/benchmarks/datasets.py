@@ -1,7 +1,3 @@
-"""Deterministic benchmark datasets (design/09). Regenerate with: python -m benchmarks.datasets
-
-Each file: '# key: value' header lines, then one '<id>\t<input>' line per item. Inputs are move
-text (format: moves) or 54-character facelet strings (format: facelets)."""
 import pathlib
 
 from cube import moves as mv
@@ -57,7 +53,6 @@ def read_header(path):
 
 
 def load(name, directory=DATASET_DIR):
-    """List of (id, input) pairs."""
     text = (pathlib.Path(directory) / f"{name}.txt").read_text(encoding="utf-8")
     return [tuple(l.split("\t", 1)) for l in text.splitlines() if l and not l.startswith("#")]
 

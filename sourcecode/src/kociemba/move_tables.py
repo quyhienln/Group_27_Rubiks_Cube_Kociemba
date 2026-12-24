@@ -1,8 +1,3 @@
-"""Move tables T[coord][move] -> coord, plus the checksummed on-disk cache (design/05, ADR-0004).
-
-Layout: a table is flat, entry `coord * n_moves + move_column`. Phase 1 tables use the 18 moves
-(column = move index); Phase 2 tables use the 10 G1 moves (column = position in PHASE2_MOVES).
-"""
 import hashlib
 import json
 import os
@@ -23,17 +18,15 @@ TABLE_NAMES = [
 
 
 class ChecksumError(RuntimeError):
-    """A regenerated table does not match its recorded checksum (a bug, not a stale cache)."""
+    pass
 
 
 def table_dir():
-    """data/generated/ of the source checkout (ignored by Git); KOCIEMBA_TABLE_DIR overrides."""
     env = os.environ.get("KOCIEMBA_TABLE_DIR")
     return pathlib.Path(env) if env else pathlib.Path(__file__).resolve().parents[2] / "data" / "generated"
 
 
 def build_move_table(enc, dec, n, moves):
-    """T[c * len(moves) + k] = enc(dec(c) * move k), as unsigned 16-bit integers."""
     table = array("H")
     for c in range(n):
         s = dec(c)
@@ -66,9 +59,6 @@ def load_recorded():
 
 
 def cached(name, build, directory=None, recorded=None, record=False):
-    """Return the table `name`: from disk if its SHA-256 matches the recorded checksum, otherwise
-    rebuilt with `build()`, verified against the recorded checksum, and written to disk.
-    With record=True the fresh checksum is stored into `recorded` instead of being compared."""
     directory = pathlib.Path(directory) if directory is not None else table_dir()
     recorded = load_recorded() if recorded is None else recorded
     path = directory / f"{name}.bin"

@@ -1,4 +1,3 @@
-"""Deterministic, versioned benchmark datasets (design/09)."""
 import pathlib
 
 import pytest
