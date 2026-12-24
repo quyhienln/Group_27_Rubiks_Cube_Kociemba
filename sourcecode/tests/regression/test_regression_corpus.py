@@ -1,9 +1,3 @@
-"""design/08 section 7: fixed inputs solved and replay-verified on every run.
-
-Fast tier: the `reference` dataset (superflip, checkerboard, six-spot, t-perm, solved).
-Slow tier: 30 `random-move-25` scrambles and 200 `random-state` states (items 200..399, disjoint
-from the benchmark and M5 subsets), each solved with target 24 and replay-verified.
-"""
 import pytest
 
 from benchmarks import datasets

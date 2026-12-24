@@ -1,11 +1,3 @@
-"""Phase 2: solve a G1 state using only the 10 G1 moves (design/05 §3).
-
-IDA* over (corners, ud_edges, slice_sorted) coordinates. Since M5 this is a specialized search
-(plain recursion, flat table lookups, precomputed move lists) instead of the generic generator
-based IDA* in src/search: same algorithm, same move order, same pruning rule, so it returns
-exactly the same solutions (tests/integration/test_phase2_equivalence.py) with less overhead
-(experiments/reports/2026-12-03-M5-phase2-specialization.md).
-"""
 import time
 
 from kociemba import coordinates as co
@@ -16,8 +8,6 @@ _INF = 1 << 30
 
 
 def _allowed(prev_face):
-    """(column, move, face) triples allowed after a move on prev_face: no same-face repeat and
-    opposite faces only in U-D, R-L, F-B order (cube.problem 'same-face+opposite-order')."""
     out = []
     for k, m in enumerate(PHASE2_MOVES):
         f = m // 3
@@ -35,10 +25,6 @@ class _Stop(Exception):
 
 
 def phase2_solve(state, tables, max_length, stats=None, should_stop=None):
-    """Shortest solution of `state` (must be in G1) using G1 moves, of at most `max_length`
-    moves; None if there is none within the bound or `should_stop()` returned a reason (then
-    recorded in `stats.stop_reason` when a SearchResult is passed). Raises NotInG1Error outside G1.
-    """
     c0, e0, s0 = co.corners(state), co.ud_edges(state), co.slice_sorted(state)
     tc, te, ts = tables.move["corners"], tables.move["ud_edges"], tables.move["slice_sorted"]
     pc, pe = tables.prune["corners_slice_sorted"], tables.prune["ud_edges_slice_sorted"]

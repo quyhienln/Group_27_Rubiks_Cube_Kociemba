@@ -1,4 +1,3 @@
-"""design/08 section 1 (move correctness), design/04 reference examples 1-2, parse errors (section 6)."""
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st

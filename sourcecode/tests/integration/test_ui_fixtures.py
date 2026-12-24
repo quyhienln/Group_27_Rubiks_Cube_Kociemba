@@ -1,6 +1,3 @@
-"""The browser model is tested (node --test) against fixtures from the Python cube model.
-This test keeps the committed fixtures in sync. Regenerate: python tests/integration/test_ui_fixtures.py
-"""
 import json
 import pathlib
 

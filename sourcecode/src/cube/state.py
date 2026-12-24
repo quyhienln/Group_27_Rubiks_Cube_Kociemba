@@ -1,4 +1,3 @@
-"""Immutable cubie-level cube state (design/04): cp, co, ep, eo in the "replaced-by" convention."""
 from dataclasses import dataclass
 
 from cube.validation import validate
@@ -6,9 +5,6 @@ from cube.validation import validate
 
 @dataclass(frozen=True, slots=True)
 class CubeState:
-    """`a * b` means apply a, then b. The plain constructor does not validate (internal use on
-    already-legal data); public input goes through `from_arrays`."""
-
     cp: tuple
     co: tuple
     ep: tuple

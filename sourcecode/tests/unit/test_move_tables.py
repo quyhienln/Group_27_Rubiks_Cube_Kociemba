@@ -1,4 +1,3 @@
-"""design/08 section 3: move-table consistency, inverse round trips, checksums."""
 import json
 
 import pytest

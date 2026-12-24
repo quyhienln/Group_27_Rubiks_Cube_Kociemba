@@ -1,5 +1,3 @@
-"""Experiment X5: how the time budget trades time for solution length (design/09).
-Run: python -m experiments.x5_budget  (raw JSON goes to experiments/tmp/, ignored by Git)"""
 import json
 import pathlib
 import statistics

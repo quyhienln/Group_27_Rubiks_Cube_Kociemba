@@ -1,17 +1,9 @@
-"""Independent reference model for tests only (ADR-0003). It never imports src/.
-
-Stickers are integer 3D vectors: x points to R, y to U, z to F. A sticker is (position, normal)
-with position components in {-1, 0, 1}. A clockwise quarter turn of a face (seen from outside)
-is a -90 degree rotation about that face's outward normal n: v' = n(n.v) - n x v.
-"""
-
 FACES = "URFDLB"
 NORMALS = {"U": (0, 1, 0), "R": (1, 0, 0), "F": (0, 0, 1),
            "D": (0, -1, 0), "L": (-1, 0, 0), "B": (0, 0, -1)}
 
 
 def _slot(face, r, c):
-    """3D position of facelet (row r, col c) of a face in the design/04 net (ADR-0003)."""
     return {
         "U": (c - 1, 1, r - 1),
         "R": (1, 1 - r, 1 - c),

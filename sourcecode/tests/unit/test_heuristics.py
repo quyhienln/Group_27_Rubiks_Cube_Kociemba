@@ -1,4 +1,3 @@
-"""Pattern-database builder and heuristic combination (design/07 search/heuristics.py)."""
 from search.heuristics import UNREACHED, bfs_distance_table, max_of
 
 

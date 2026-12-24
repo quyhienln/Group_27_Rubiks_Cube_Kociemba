@@ -1,7 +1,3 @@
-"""Command line: `kociemba solve | scramble | build-tables | worker` (also `python -m kociemba`).
-
-Exit codes: 0 success, 2 invalid input (illegal cube, bad move token, bad arguments).
-"""
 import argparse
 import json
 import secrets
@@ -44,12 +40,6 @@ def _build_parser():
 
 
 def _cmd_worker():
-    """Keep the tables loaded and run main() once per stdin line, a JSON list of CLI arguments.
-
-    Each answer is one stdout line: {"code": exit code, "stdout": ..., "stderr": ...}. This saves
-    the process start and table load on every UI request; the arguments and output are exactly
-    those of the CLI (ADR-0005).
-    """
     import contextlib
     import io
 

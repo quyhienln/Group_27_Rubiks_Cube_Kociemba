@@ -1,4 +1,3 @@
-"""The M2 experiment harness (X1, X2) and environment metadata (design/09)."""
 from hypothesis import given
 from hypothesis import strategies as st
 

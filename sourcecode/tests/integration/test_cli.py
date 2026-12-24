@@ -1,4 +1,3 @@
-"""The `kociemba` command line (design/07 CLI contract): solve, scramble, build-tables."""
 import json
 import subprocess
 import sys

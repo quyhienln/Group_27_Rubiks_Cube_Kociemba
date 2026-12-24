@@ -1,10 +1,3 @@
-"""Solver benchmark following design/09. Example:
-
-    python -m benchmarks.run_benchmark random-state --limit 100 --target 22 --time 5
-
-Raw per-input rows go to benchmarks/results/raw/ (ignored by Git); a Markdown summary with
-environment metadata is printed and, with --out, written to a file.
-"""
 import argparse
 import json
 import math
@@ -23,11 +16,10 @@ WARMUP = ["R U R' U' F2", "L2 D B' R2 U F'"]
 
 
 class BenchmarkInvalid(RuntimeError):
-    """A solution failed replay: the whole run is invalid (design/09 step 7)."""
+    pass
 
 
 def _percentile(sorted_xs, q):
-    """Linear interpolation between closest ranks (same as numpy's default)."""
     pos = (len(sorted_xs) - 1) * q
     lo, hi = math.floor(pos), math.ceil(pos)
     return sorted_xs[lo] + (sorted_xs[hi] - sorted_xs[lo]) * (pos - lo)

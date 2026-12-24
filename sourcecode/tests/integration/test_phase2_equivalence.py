@@ -1,5 +1,3 @@
-"""The specialized Phase 2 search (M5) must return exactly what the generic IDA* returns on the
-same coordinate problem: same solutions, same move order, same `None` cases."""
 import itertools
 
 from hypothesis import given, settings
@@ -17,7 +15,6 @@ from search.ida_star import SearchResult, ida_star
 
 
 def generic_phase2(state, tables, max_length):
-    """The M4 implementation, kept here as the reference oracle."""
     tc, te, ts = tables.move["corners"], tables.move["ud_edges"], tables.move["slice_sorted"]
 
     def successors(c):

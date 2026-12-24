@@ -1,4 +1,3 @@
-"""design/04 reference example 4: the cubie model agrees with an independent geometric model."""
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st

@@ -1,4 +1,3 @@
-"""visualization/serve.py (ADR-0005): input validation, subprocess boundary, static files."""
 import json
 import threading
 import urllib.error
@@ -90,7 +89,6 @@ def test_scramble_endpoint(server):
 
 
 def test_worker_command_answers_one_json_line_per_request():
-    """`kociemba worker` runs the same main() as the CLI, one JSON request line at a time."""
     import subprocess
     import sys
 

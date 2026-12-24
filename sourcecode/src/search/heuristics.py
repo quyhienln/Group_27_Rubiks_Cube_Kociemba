@@ -1,14 +1,7 @@
-"""Generic heuristic helpers: pattern-database construction and max-combination (design/06)."""
-
 UNREACHED = 255
 
 
 def bfs_distance_table(size, goals, n_moves, move_fn):
-    """Exact distances from `goals` over states 0..size-1, where move_fn(state, m) -> state.
-
-    The distance *to* the goal equals the distance *from* it when the move set is closed under
-    inverses (true for every cube move set used here). Distances above 254 are not supported.
-    """
     table = bytearray([UNREACHED]) * size
     frontier = list(goals)
     for g in frontier:
@@ -28,5 +21,4 @@ def bfs_distance_table(size, goals, n_moves, move_fn):
 
 
 def max_of(*heuristics):
-    """Pointwise maximum; admissible if every component is admissible."""
     return lambda s: max(h(s) for h in heuristics)
