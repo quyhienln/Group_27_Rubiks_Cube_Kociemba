@@ -1,4 +1,3 @@
-"""Cube search problem glue (successors, redundancy pruning, baseline heuristic; design/06)."""
 import itertools
 
 import pytest

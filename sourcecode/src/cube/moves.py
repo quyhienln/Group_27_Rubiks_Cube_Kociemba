@@ -1,4 +1,3 @@
-"""The 18 HTM moves (design/02 indices), notation parsing/formatting, inverses, scrambles."""
 import random
 
 from cube.state import CubeState
@@ -63,9 +62,6 @@ def invert(seq):
 
 
 def simplify(seq):
-    """Merge and cancel moves on the same axis (U/D, R/L, F/B), which commute, until nothing
-    changes. The result is state-equivalent, never longer, with no same-face repeat and opposite
-    faces in U-before-D, R-before-L, F-before-B order."""
     seq = list(seq)
     while True:
         out, i = [], 0
@@ -84,7 +80,6 @@ def simplify(seq):
 
 
 def random_moves(seed, n):
-    """n uniformly random moves, excluding immediate same-face repeats."""
     rng, out = random.Random(seed), []
     while len(out) < n:
         m = rng.randrange(18)
@@ -94,7 +89,6 @@ def random_moves(seed, n):
 
 
 def random_state(seed):
-    """A uniformly random legal state (design/09 `random-state`)."""
     rng = random.Random(seed)
     cp, ep = list(range(8)), list(range(12))
     rng.shuffle(cp)

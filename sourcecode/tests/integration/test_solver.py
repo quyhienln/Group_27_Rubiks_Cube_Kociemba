@@ -1,4 +1,3 @@
-"""design/08 section 5: replay on every solve, illegal input rejected first, report consistency."""
 import dataclasses
 
 import pytest

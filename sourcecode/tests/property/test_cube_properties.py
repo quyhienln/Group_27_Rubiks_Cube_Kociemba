@@ -1,4 +1,3 @@
-"""design/08 sections 1-2: invariants over random move sequences (hypothesis)."""
 from hypothesis import given, settings
 from hypothesis import strategies as st
 

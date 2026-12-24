@@ -1,4 +1,3 @@
-"""Environment metadata recorded with every measurement run (design/09 protocol step 1)."""
 import os
 import platform
 import subprocess

@@ -1,11 +1,3 @@
-"""Local server for the playback UI (ADR-0005). Standard library only.
-
-    python visualization/serve.py [--port 8000] [--open]
-
-Serves visualization/frontend/ and two JSON endpoints that run solver CLI commands in one
-long-lived subprocess (`python -m kociemba worker`, which keeps the tables loaded). It never
-imports the solver: the boundary is CLI arguments, move text and facelet strings. Binds to 127.0.0.1 only; it is a local tool, not a web service.
-"""
 import argparse
 import json
 import mimetypes
@@ -43,7 +35,6 @@ def _number(payload, key, lo, hi, kind):
 
 
 def solve_args(payload):
-    """Validate a /api/solve request body and turn it into CLI arguments (no shell involved)."""
     if not isinstance(payload, dict):
         raise BadRequest("the request body must be a JSON object")
     has_moves, has_facelets = "moves" in payload, "facelets" in payload
@@ -63,12 +54,6 @@ def solve_args(payload):
 
 
 class Worker:
-    """One long-lived `python -m kociemba worker` process with the tables loaded.
-
-    Requests are serialized (one solve at a time; it is a local tool). A request that runs past its
-    timeout kills the process; the next request starts a fresh one.
-    """
-
     def __init__(self):
         self._proc = None
         self._replies = None
@@ -97,7 +82,6 @@ class Worker:
             self._proc = None
 
     def call(self, args, timeout=SOLVE_TIMEOUT):
-        """Run one CLI command; returns (http_status, body) like run_cli."""
         with self._lock:
             if self._proc is None or self._proc.poll() is not None:
                 self._start()
@@ -125,7 +109,6 @@ WORKER = Worker()
 
 
 def run_cli(args):
-    """Run a solver CLI command in the shared worker; returns (http_status, json_body)."""
     return WORKER.call(args)
 
 

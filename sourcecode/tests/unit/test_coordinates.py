@@ -1,4 +1,3 @@
-"""design/08 section 3: coordinate encode/decode (design/05 + ADR-0004 rankings)."""
 import itertools
 
 import pytest

@@ -1,4 +1,3 @@
-"""design/08 section 4: pruning-table correctness, admissibility, consistency."""
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st

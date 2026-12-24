@@ -1,4 +1,3 @@
-"""Generic search (design/07 src/search contract) on toy problems with known answers."""
 import itertools
 
 import pytest

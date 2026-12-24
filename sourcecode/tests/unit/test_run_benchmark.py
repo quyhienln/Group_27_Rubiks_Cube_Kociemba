@@ -1,4 +1,3 @@
-"""Benchmark runner (design/09): statistics, replay verification, summary output."""
 import json
 
 import pytest

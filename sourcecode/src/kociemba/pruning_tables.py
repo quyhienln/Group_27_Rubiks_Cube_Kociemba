@@ -1,9 +1,3 @@
-"""Pruning tables: exact BFS distances in projected coordinate spaces (design/05).
-
-Each entry is a lower bound on the moves needed for the full problem, because a solution of the
-full problem solves every projection; hence each table is admissible and consistent, and so is
-their maximum (design/06). Index of a two-coordinate table: `first * size_second + second`.
-"""
 from kociemba import coordinates as co
 from search.heuristics import bfs_distance_table
 
@@ -30,7 +24,6 @@ def build_prune(name, move):
 
 
 def h1c(tables, t, f, s):
-    """Phase 1 heuristic from coordinates: max of the two projected distances to G1."""
     p = tables.prune
     return max(p["twist_slice"][t * N_SLICE + s], p["flip_slice"][f * N_SLICE + s])
 

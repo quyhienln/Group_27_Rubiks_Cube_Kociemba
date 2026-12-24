@@ -1,4 +1,3 @@
-"""Facelet conversion and F1-F4 (design/04, design/08 section 6)."""
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st

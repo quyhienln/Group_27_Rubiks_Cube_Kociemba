@@ -1,4 +1,3 @@
-"""Experiment X5 harness: solution length as a function of the time budget (design/09)."""
 from experiments import x5_budget as x5
 
 

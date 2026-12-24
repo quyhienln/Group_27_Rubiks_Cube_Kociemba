@@ -1,4 +1,3 @@
-"""V1-V5 from design/04, each negative case raising its own code (design/08 section 6)."""
 import pytest
 
 from cube.validation import InvalidCubeError, permutation_parity, validate

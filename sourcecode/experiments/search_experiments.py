@@ -1,5 +1,3 @@
-"""Experiments X1 (algorithms vs depth) and X2 (redundancy pruning), design/09.
-Run: python -m experiments.search_experiments  (raw JSON goes to experiments/tmp/, ignored by Git)"""
 import functools
 import json
 import pathlib
@@ -44,14 +42,12 @@ def _orientation_tables():
 
 
 def orientation_pdb_heuristic():
-    """max(corner-twist PDB, edge-flip PDB): exact projected distances, hence admissible."""
     tw, fl = _orientation_tables()
     return lambda s: max(tw[functools.reduce(lambda a, b: 3 * a + b, s.co[:7], 0)],
                          fl[functools.reduce(lambda a, b: 2 * a + b, s.eo[:11], 0)])
 
 
 def level_counts(rule, depth):
-    """Number of move sequences of each length 0..depth that survive `rule` (measured by search)."""
     r = iddfs(SOLVED, pb.successors, lambda s: False, max_depth=depth, prune=pb.PRUNE_RULES[rule])
     cum = r.nodes_per_iteration
     return [cum[0]] + [cum[k] - cum[k - 1] for k in range(1, len(cum))]

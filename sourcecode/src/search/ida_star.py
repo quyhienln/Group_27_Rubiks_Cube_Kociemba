@@ -1,11 +1,3 @@
-"""Generic BFS, IDDFS, A* and IDA* (design/06, design/07). Knows nothing about cubes.
-
-A problem is given as functions:
-  successors(state) -> iterable of (move, next_state)   (unit cost per move)
-  is_goal(state) -> bool
-  h(state) -> int, admissible for the optimality guarantees
-  prune(prev_move, move) -> True to skip move after prev_move (prev_move is None at the root)
-"""
 import heapq
 import itertools
 import time
@@ -30,12 +22,10 @@ class _BudgetExceeded(Exception):
 
 
 class _Stop(Exception):
-    """Raised by the should_stop hook; carries the stop reason."""
+    pass
 
 
 def _stopper(deadline, should_stop):
-    """Combine an absolute time.perf_counter() deadline with an optional should_stop() hook,
-    which returns a reason string to stop (e.g. "time", "nodes") or None to continue."""
     if deadline is None:
         return should_stop
 
@@ -53,7 +43,6 @@ def _expand(stats, node_budget):
 
 
 def bfs(start, successors, is_goal, max_depth=None, node_budget=None):
-    """Breadth-first graph search; optimal for unit costs. Memory O(states visited)."""
     t0, r = time.perf_counter(), SearchResult()
     parent = {start: None}
     frontier, depth = [start], 0
@@ -89,7 +78,6 @@ def bfs(start, successors, is_goal, max_depth=None, node_budget=None):
 
 
 def astar(start, successors, is_goal, h, node_budget=None):
-    """A* graph search with re-opening; optimal with admissible h. Memory O(states generated)."""
     t0, r = time.perf_counter(), SearchResult()
     tie = itertools.count()
     g = {start: 0}
@@ -122,7 +110,6 @@ def astar(start, successors, is_goal, h, node_budget=None):
 
 
 def _dfs(state, g, bound, prev, path, c):
-    """Yields solution paths; returns the smallest f that exceeded `bound`."""
     f = g + c["h"](state)
     if f > bound:
         return f
@@ -175,9 +162,6 @@ def _iterate(start, successors, is_goal, h, max_depth, prune, node_budget, enume
 
 def ida_star(start, successors, is_goal, h, max_depth=50, prune=None, node_budget=None, deadline=None,
              should_stop=None):
-    """First solution found by IDA*; optimal for the move set when h is admissible.
-    `deadline` is an absolute time.perf_counter() value (stop_reason "time" past it);
-    `should_stop()` may return a reason string to stop early (polled every 256 nodes)."""
     r = SearchResult()
     gen = _iterate(start, successors, is_goal, h, max_depth, prune, node_budget, False, r,
                    _stopper(deadline, should_stop))
@@ -190,15 +174,11 @@ def ida_star(start, successors, is_goal, h, max_depth=50, prune=None, node_budge
 
 def iddfs(start, successors, is_goal, max_depth=50, prune=None, node_budget=None, deadline=None,
           should_stop=None):
-    """Iterative-deepening DFS: IDA* with h = 0."""
     return ida_star(start, successors, is_goal, lambda s: 0, max_depth, prune, node_budget, deadline,
                     should_stop)
 
 
 def ida_star_all(start, successors, is_goal, h, max_depth, prune=None, node_budget=None, stats=None,
                  deadline=None, should_stop=None):
-    """Lazily yield every solution of length d for d = h(start), ... max_depth (in that order).
-    `max_depth` may be a callable, re-read before each deepening (it may shrink while running).
-    Pass a SearchResult as `stats` to observe node counts and the stop reason."""
     return _iterate(start, successors, is_goal, h, max_depth, prune, node_budget, True,
                     stats if stats is not None else SearchResult(), _stopper(deadline, should_stop))

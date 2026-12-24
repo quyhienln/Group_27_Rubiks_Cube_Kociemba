@@ -70,9 +70,7 @@ length depends on the time budget.
 \tableofcontents
 \newpage
 
-%=====================================================================
 \section{Introduction}
-%=====================================================================
 
 \subsection{Motivation}
 
@@ -131,9 +129,7 @@ and~\ref{sec:phase2} cover the two phases, and Section~\ref{sec:integration} joi
 Section~\ref{sec:impl} describes the implementation, Section~\ref{sec:experiments} the
 experiments, and Section~\ref{sec:conclusion} concludes.
 
-%=====================================================================
 \section{The Cube as a Search Problem}\label{sec:search}
-%=====================================================================
 
 \subsection{Problem formulation}
 
@@ -256,9 +252,7 @@ stays below $h^*$ and is still cheap to evaluate. The heuristics $h_1=\max\{d_{T
 $h_2=\max\{d_{CS},d_{US}\}$ used below have this form and cost two table lookups per node.
 \end{remark}
 
-%=====================================================================
 \section{Related Work}\label{sec:related}
-%=====================================================================
 
 \paragraph{Subgroup methods.} Thistlethwaite~\cite{thistlethwaite} solved the cube through a chain
 of four nested subgroups, $G_0\supset G_1\supset G_2\supset G_3\supset\{e\}$, where each stage
@@ -293,9 +287,7 @@ experimentally.
 \paragraph{Background.} For heuristic search in general we follow Russell and
 Norvig~\cite{rn}, and for IDA* the original paper by Korf~\cite{korf85}.
 
-%=====================================================================
 \section{Colour Conventions, Slots and Piece Orientation}\label{sec:conventions}
-%=====================================================================
 
 \subsection{Orientation of the cube and colour ranks}
 
@@ -360,9 +352,7 @@ $G_1$ introduced below (quarter turns of U and D, half turns of R, L, F, B) pres
 flips. This is the same convention as Kociemba's: F and B are the turns that flip edges.
 \end{remark}
 
-%=====================================================================
 \section{The Group $G_0$ and the Subgroup $G_1$}\label{sec:groups}
-%=====================================================================
 
 \subsection{Permutations, move sequences and the cube group $G_0$}
 
@@ -638,9 +628,7 @@ Section~\ref{sec:phase1}. The triple identifies the coset of $G_1$ a state belon
 searches a space of about $2.2\times10^{9}$ elements instead of $4.3\times10^{19}$.
 \end{remark}
 
-%=====================================================================
 \section{Phase 1: Coordinates, Heuristic and Search}\label{sec:phase1}
-%=====================================================================
 
 \subsection{Coordinates for Phase 1}
 
@@ -733,9 +721,7 @@ solution that obeys them always exists. The first rule cuts the branching factor
 and the second brings the average down to about 13.35 (we measured this exactly in
 Section~\ref{sec:e2}). Phase 2 uses the same rules on its 10 moves.
 
-%=====================================================================
 \section{Phase 2: Permutations inside $G_1$, Heuristic and Search}\label{sec:phase2}
-%=====================================================================
 
 \subsection{Coordinates for Phase 2}
 
@@ -787,9 +773,7 @@ $0\le h_2(s)\le h_2^*(s)$, and IDA* in Phase 2 returns a shortest $\Mtwo$-soluti
 $s\in G_1$. By Corollary~\ref{cor:max}, $h_2$ dominates both tables.
 \end{proposition}
 
-%=====================================================================
 \section{Joining the Two Phases}\label{sec:integration}
-%=====================================================================
 
 \subsection{Why the first solution is not optimal}
 
@@ -863,9 +847,7 @@ equals $L$.
 In the experiments this condition was never reached on a random state within 10 seconds
 (Section~\ref{sec:e4}), so in practice the solver returns short solutions, not proven optimal ones.
 
-%=====================================================================
 \section{Implementation}\label{sec:impl}
-%=====================================================================
 
 The solver is written in Python using only the standard library. The code is split into three
 packages: \texttt{cube} (the cubie model, moves, validation of user input and conversion to and
@@ -1261,9 +1243,7 @@ We kept three kinds of evidence that the code does what the earlier sections say
 At the commit used for this report all tests pass: 416 fast tests, 233 slow tests and 13 tests of
 the browser model.
 
-%=====================================================================
 \section{Experiments}\label{sec:experiments}
-%=====================================================================
 
 This section asks three questions about the full solver: are its answers valid, how long are they,
 and how long does it take. We then compare it with an earlier version and report four smaller
@@ -1625,9 +1605,7 @@ machines only roughly.
     every state to 22 moves.
 \end{itemize}
 
-%=====================================================================
 \section{Conclusion}\label{sec:conclusion}
-%=====================================================================
 
 \subsection{What we found}
 

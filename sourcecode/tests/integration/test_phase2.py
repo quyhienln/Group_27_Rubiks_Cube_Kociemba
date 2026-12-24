@@ -1,4 +1,3 @@
-"""design/08 section 5 (Phase 2): G1-only moves, optimal within G1, parity relation, G1 guard."""
 import itertools
 
 import pytest
